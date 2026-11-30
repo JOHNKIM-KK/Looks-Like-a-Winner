@@ -10,7 +10,7 @@ export type GroundSlot = { verts: number[]; indices: number[] };
 /** A cell wider than this on the ground (in meters) is split so the texture does not smear. */
 const MAX_SPAN_M = 8;
 /** Cells this small on screen are not split any further. */
-const MIN_SPLIT_PX = 4;
+export const MIN_SPLIT_PX = 4;
 const MAX_SPAN_LOGICAL = MAX_SPAN_M * LOGICAL_PER_METER;
 
 /**
@@ -51,8 +51,11 @@ function pushTri(slot: GroundSlot, a: number, b: number, c: number) {
   slot.indices.push(a, b, c, 0);
 }
 
-/** Rebuild the turf and dirt ground meshes for `area` as seen through `camera`. */
-export function paintGround(camera: Camera, turf: GroundSlot, dirt: GroundSlot, area: Rect, cell: number) {
+/**
+ * Rebuild the turf and dirt ground meshes for `area` as seen through `camera`. `minSplit` is the
+ * smallest cell in reference px; a view drawn scaled down can stop splitting sooner.
+ */
+export function paintGround(camera: Camera, turf: GroundSlot, dirt: GroundSlot, area: Rect, cell: number, minSplit = MIN_SPLIT_PX) {
   turf.verts.length = 0;
   turf.indices.length = 0;
   dirt.verts.length = 0;
@@ -60,7 +63,7 @@ export function paintGround(camera: Camera, turf: GroundSlot, dirt: GroundSlot, 
   frameStamp += 1;
 
   let depth = 0;
-  for (let size = cell; size > MIN_SPLIT_PX; size /= 2) depth += 1;
+  for (let size = cell; size > minSplit; size /= 2) depth += 1;
   const fine = cell / 2 ** depth;
   const perFine = 1 / fine;
   const col0 = Math.floor(area.x / cell);
@@ -97,7 +100,7 @@ export function paintGround(camera: Camera, turf: GroundSlot, dirt: GroundSlot, 
     const c1 = corner(sx1, sy0);
     const c2 = corner(sx0, sy1);
     const c3 = corner(sx1, sy1);
-    const wide = sx1 - sx0 > MIN_SPLIT_PX || sy1 - sy0 > MIN_SPLIT_PX;
+    const wide = sx1 - sx0 > minSplit || sy1 - sy0 > minSplit;
 
     if (!c0.ok || !c1.ok || !c2.ok || !c3.ok) {
       // Only a cell that touches both sky and ground is worth splitting toward the horizon.

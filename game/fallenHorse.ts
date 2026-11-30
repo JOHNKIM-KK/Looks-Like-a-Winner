@@ -55,6 +55,9 @@ export function bodyAt(
 /** Seconds from the dismount before the jockey is on his feet and the stamp can change. */
 export const FOOT_START_S = INCIDENT_TUNING.fallS + INCIDENT_TUNING.getUpS;
 
+/** Seconds from the dismount until the summoned bike replaces a bike jockey, behind a puff of smoke. */
+export const BIKE_SWAP_S = FOOT_START_S + INCIDENT_TUNING.bikeSummonS;
+
 /** The stamp that would sit under the giant while it grabs stays hidden until the giant has left. */
 const TITAN_CLEAR_S = TITAN_GRAB_S + 1.2;
 

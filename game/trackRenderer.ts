@@ -8,7 +8,7 @@ import {
   propSpriteScale,
 } from "./artScale";
 import { groundAt, skyStripBottomY } from "./cameraFrame";
-import { paintGround as paintGroundMesh } from "./groundMesh";
+import { MIN_SPLIT_PX, paintGround as paintGroundMesh } from "./groundMesh";
 import type { Rect } from "./stage";
 import { sceneryFaces } from "./scenery";
 import { finishGoalX, presentationOnRadius, type Camera } from "./track";
@@ -103,7 +103,8 @@ export function createTrackRenderer(scene: Phaser.Scene) {
   );
   const finishPost = scene.add.image(0, 0, "prop-finish").setOrigin(0.5, 1).setDepth(DEPTH.props).setVisible(false);
 
-  function paint(camera: Camera, view: TrackView, area: Rect) {
+  /** `coarse` scales the ground mesh cells up for a view drawn that many times smaller than the reference frame. */
+  function paint(camera: Camera, view: TrackView, area: Rect, coarse = 1) {
     const skyBottom = skyStripBottomY(camera);
     sky.setPosition(area.x, skyBottom).setSize(area.width, skyFrame.height);
     sky.setTileScale(area.width / skyFrame.width, 1);
@@ -111,7 +112,7 @@ export function createTrackRenderer(scene: Phaser.Scene) {
     const capBottom = skyBottom - skyFrame.height;
     skyCap.setVisible(capBottom > area.y);
     if (capBottom > area.y) skyCap.setPosition(area.x, area.y).setSize(area.width, capBottom - area.y);
-    paintGround(camera, turf, dirt, area);
+    paintGround(camera, turf, dirt, area, coarse);
     paintFog(fog, camera, area, haze);
     clearSlot(backRail);
     clearSlot(frontRail);
@@ -238,8 +239,8 @@ function enableTurfMipmaps(scene: Phaser.Scene, key: string) {
   );
 }
 
-function paintGround(camera: Camera, turf: MeshSlot, dirt: MeshSlot, area: Rect) {
-  paintGroundMesh(camera, turf, dirt, area, GROUND_CELL);
+function paintGround(camera: Camera, turf: MeshSlot, dirt: MeshSlot, area: Rect, coarse: number) {
+  paintGroundMesh(camera, turf, dirt, area, GROUND_CELL * coarse, MIN_SPLIT_PX * coarse);
 }
 
 function skyRowColor(scene: Phaser.Scene, width: number, row: number) {
