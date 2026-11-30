@@ -13,7 +13,7 @@ import {
   beatAt,
   type ShowBeat,
 } from "@/game/skillShow";
-import { playBell } from "@/game/bang";
+import { endRaceAudio, prepareRaceAudio, raceAudioFrame } from "@/game/audio/engine";
 import { projectWithCamera, presentationLogical, finishGoalX, finishOuterLogical, segmentAt, segmentEnds, LANE_GAP, type Camera } from "@/game/track";
 import {
   FINISH_START,
@@ -300,6 +300,8 @@ declare global {
     __headingFlipMismatch?: number;
     /** Dev-only: who falls, when, and why. Lets capture scripts wait for the event. */
     __raceIncidents?: { number: number; time: number; cause: string; mode: string }[];
+    /** Dev-only: the winner's finish time, so audio checks can find the cheer. */
+    __raceWinnerAt?: number;
     /** Dev-only: GPU bytes (w x h x 4) each event sheet added once loaded. */
     __eventSheetBytes?: Partial<Record<EventSheetId, number>>;
     /** Dev-only: page position of the actor the incident is happening to, so captures can crop to it. */
@@ -435,7 +437,9 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
   let photoLine: Phaser.GameObjects.Graphics | null = null;
   let photoLabel: Phaser.GameObjects.Text | null = null;
   let winnerSheet: string | null = null;
-  
+  /** Galloping horses on screen this frame, for the hoofbeat bed. */
+  let hoofNear = 0;
+
   const DEBUG_ENABLED = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('debug') === '1';
 
   // Photo line spans the 12-lane outer rail. Entrant count is not the track width.
@@ -709,6 +713,7 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
         window.__raceIncidents = race.horses.flatMap((horse) =>
           horse.dismount ? [{ number: horse.number, time: horse.dismount.time, cause: horse.dismount.cause, mode: horse.dismount.mode }] : [],
         );
+        window.__raceWinnerAt = race.ranking[0]?.finishTime ?? 0;
       }
       // Drawn after the main camera. It repaints the world from the incident's camera just before it draws.
       insetCamera = new InsetCamera(0, 0, 1, 1);
@@ -789,7 +794,6 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
           return;
         }
         started = true;
-        playBell();
         lastComment = "게이트가 열렸습니다.";
         hooks.onComment(lastComment);
       }
@@ -803,6 +807,8 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
         hitUntil = wallClock + HIT_WALL_S;
         if (hits[hitNext]?.shake) this.cameras.main.shake(260, 0.004);
         hitNext += 1;
+        // The hit lands this frame: slow from here, so its sound and pose open in slow-mo.
+        playback = timeScale(finishState, finishPlan) * HIT_SCALE;
       }
       if (finishState.phase.kind !== before) {
         (cameraDebugHost().__finishLog ??= []).push({ kind: finishState.phase.kind, at: performance.now(), clock: wallClock, raceTime });
@@ -1046,10 +1052,12 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
       }) ?? raceCamera;
       mainView.camera = currentCamera;
       this.solveTitan(mainView);
+      hoofNear = 0;
       this.paintActors(mainView);
       this.paintPayoff();
       this.paintShortcut();
       this.paintBrake();
+      raceAudioFrame({ raceTime, started, leadProgress: lastLeadProgress, playback, nearHorses: hoofNear });
     }
 
     /** Places every horse, jockey and riderless body for one view. Only the main view advances clocks, fades and latches. */
@@ -1058,6 +1066,7 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
       const dt = main ? frameDt : 0;
       const camera = view.camera;
       const intro = introGateSwap(introClock);
+      const area = visibleArea();
       for (const actor of actors) {
         const liveLane = laneAt(actor.horse.lanes, raceTime);
         let sample = trackProgress(actor.horse, raceTime);
@@ -1186,6 +1195,8 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
         }
         const frame = started ? gallopFrame(actor.horse.number, actor.animTime) : IDLE_FRAME;
         const mounted = (!onFoot || sucking) && !dismounted;
+        const onScreen = pose.x >= area.x && pose.x <= area.x + area.width && pose.y >= area.y && pose.y <= area.y + area.height;
+        if (main && mounted && onScreen) hoofNear += Math.min(1, gallopRate / GALLOP_PLAYBACK);
         const recoil = castingNow && kind === "shot" && payoffAge < 0.45 && payoffAge % 0.08 < 0.05;
         const recoilX = recoil ? (picked.flip ? 14 : -14) : 0;
         const recoilY = sucking ? (-footAge / 0.4) * 420 : 0;
@@ -1952,6 +1963,8 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
       mode: Phaser.Scale.NONE,
     },
     banner: false,
+    // Sound runs on one session-wide AudioContext in game/audio/engine.ts, which outlives this game.
+    audio: { noAudio: true },
   });
   cameraDebugHost().__raceGame = game;
   return {
@@ -1966,9 +1979,12 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
       if (created) applyStage(game.scene.getScene("race"), next);
     },
     start() {
+      if (armed) return;
       armed = true;
+      prepareRaceAudio(race);
     },
     destroy: (removeCanvas) => {
+      if (armed) endRaceAudio();
       insetFrame.destroy();
       game.destroy(removeCanvas);
     },

@@ -7,6 +7,8 @@ import type { RaceGameHandle } from "@/game/createRaceGame";
 import { introLine } from "@/game/droneIntro";
 import type { RaceOverlaySnapshot } from "@/game/overlayLayout";
 import { perfOverlayRequested, startPerfOverlay } from "@/lib/perfOverlay";
+import { playUiClick, setAudioScene, unlockAudio } from "@/game/audio/engine";
+import { AudioToggle } from "@/components/AudioToggle";
 import { LineupScreen } from "@/components/LineupScreen";
 import { RaceOverlay } from "@/components/RaceOverlay";
 import { RotatePrompt } from "@/components/RotatePrompt";
@@ -96,6 +98,10 @@ export function RaceGame({
   }, [ready, stage, phase, onOpenSetup]);
 
   useEffect(() => {
+    setAudioScene(phase === "racing" ? "race" : phase === "done" ? "result" : "lobby");
+  }, [phase]);
+
+  useEffect(() => {
     startedRef.current = live;
     if (live) gameRef.current?.start();
   }, [live]);
@@ -129,7 +135,17 @@ export function RaceGame({
   }, [race]);
 
   return (
-    <div ref={shellRef} className="fixed inset-0 z-50 overflow-hidden bg-[#C9A25E]" style={SAFE_AREA_PADDING}>
+    <div
+      ref={shellRef}
+      className="fixed inset-0 z-50 overflow-hidden bg-[#C9A25E]"
+      style={SAFE_AREA_PADDING}
+      onClickCapture={(event) => {
+        // Browsers allow audio only after a gesture: the first click anywhere unlocks it.
+        unlockAudio();
+        if ((event.target as Element).closest("button")) playUiClick();
+      }}
+      onKeyDownCapture={unlockAudio}
+    >
       <div ref={hostRef} className="absolute inset-0" />
       {!ready ? <StageLoading progress={loaded} /> : null}
       {ready && stage?.kind === "landscape" && phase === "title" ? <TitleScreen stage={stage} onStart={onOpenSetup} /> : null}
@@ -158,6 +174,9 @@ export function RaceGame({
         />
       ) : null}
       {stage?.kind === "portrait" && live ? <RotatePrompt /> : null}
+      {ready && !(stage?.kind === "landscape" && live && (overlay.finishBoard?.rows.length ?? 0) === 0) ? (
+        <AudioToggle corner={live && (overlay.finishBoard?.rows.length ?? 0) > 0 ? "bottomLeft" : "topRight"} />
+      ) : null}
     </div>
   );
 }

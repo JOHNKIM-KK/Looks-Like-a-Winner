@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { RaceGame } from "@/components/RaceGame";
-import { primeStartSound } from "@/game/bang";
 import {
   createEntrantSession,
   entrantIssue,
@@ -102,7 +101,6 @@ export function RaceSession() {
       onStartRace={() => {
         const next = startRacing(session);
         if (next === session) return;
-        primeStartSound();
         const seed = seedFromSearch() ?? nextSeed();
         const nextRace = raceFor(session.horses, seed);
         saveRecentEntrants(window.localStorage, session.names);

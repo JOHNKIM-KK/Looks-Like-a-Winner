@@ -75,7 +75,8 @@ export const INSET_LAYOUT = {
   widthShare: 0.3,
   /** Keeps a short, wide phone from giving the inset most of the height. */
   maxHeightShare: 0.38,
-  top: 16,
+  /** Clears the volume control in the top-right corner. */
+  top: 64,
   right: 18,
   /** The inset slides in from the right by this much while it fades. */
   slide: 36,

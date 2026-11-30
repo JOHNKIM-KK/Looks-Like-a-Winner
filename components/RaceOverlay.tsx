@@ -1,5 +1,6 @@
 "use client";
 
+import { AudioToggle } from "@/components/AudioToggle";
 import type { CSSProperties } from "react";
 import { laneColor } from "@/game/laneColors";
 import {
@@ -49,6 +50,7 @@ export function RaceOverlay({ stage, snapshot, comment, finished = false, onRema
           data-testid="race-hud"
           style={{ position: "absolute", left: hud.x, top: hud.y, width: hud.width, height: hud.height }}
         >
+          {!showBoard ? <AudioToggle corner="hud" /> : null}
           {showHud ? <RankBoard horses={snapshot.horses} /> : null}
           {showHud && !showBoard ? <Ticker comment={comment} horses={snapshot.horses} /> : null}
           {showHud && board && (board.winnerName || showBoard) ? (
