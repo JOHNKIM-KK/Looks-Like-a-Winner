@@ -77,14 +77,14 @@ describe("forced incidents", () => {
 });
 
 describe("mode roll", () => {
-  it("is about 60/20/20", () => {
+  it("matches the tuned weights", () => {
     const random = mulberry32(2024);
     const counts: Record<FootMode, number> = { run: 0, super: 0, bike: 0 };
     const n = 20000;
     for (let index = 0; index < n; index += 1) counts[rollMode(random, 0.3)] += 1;
-    expect(Math.abs((counts.run / n) * 100 - 60)).toBeLessThan(5);
-    expect(Math.abs((counts.super / n) * 100 - 20)).toBeLessThan(5);
-    expect(Math.abs((counts.bike / n) * 100 - 20)).toBeLessThan(5);
+    for (const mode of ["run", "super", "bike"] as const) {
+      expect(Math.abs(counts[mode] / n - INCIDENT_TUNING.modeWeights[mode])).toBeLessThan(0.05);
+    }
   });
 
   it("never rolls bike near the finish", () => {
