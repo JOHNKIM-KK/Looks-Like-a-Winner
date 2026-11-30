@@ -5,7 +5,7 @@ import { eventKey, overlayKey, pickEventAngle, clipFrame, clipSeconds, type Even
 import { FOOT_SCALE, FOOT_ANGLES, fallFrame, fallHeightM, footKey, pickFootAngle, runFrame, FALL_FRAMES } from "./jockeyFoot";
 import type { PickedAngle } from "./horseVisual";
 import { multiplyTint } from "./horseVisual";
-import { FOOT_START_S, GRAB_CLOSE_S, TITAN_GRAB_S, type BodyPlacement, type TitanPhase } from "./fallenHorse";
+import { BIKE_SWAP_S, FOOT_START_S, GRAB_CLOSE_S, TITAN_GRAB_S, type BodyPlacement, type TitanPhase } from "./fallenHorse";
 import { addRowFrames, paintGallop } from "./spriteFrames";
 
 export type MountLayers = {
@@ -26,8 +26,6 @@ const GETUP_FRAME = 5;
 /** Share of the get-up window spent rising, then crossfading to the run. */
 const GETUP_RISE = [0.15, 0.7] as const;
 const GETUP_FADE = [0.65, 1] as const;
-/** The bike replaces the jockey this long after he stands, behind a puff of smoke. */
-const BIKE_SWAP_S = FOOT_START_S + INCIDENT_TUNING.bikeSummonS;
 const PUFF_COUNT = 5;
 const PUFF_TEXTURE = "fx-puff";
 const PUFF_LEAD_S = 0.2;
@@ -83,7 +81,6 @@ export type IncidentRig = {
   display: Phaser.GameObjects.Sprite[];
   /** The riderless horse. Drawn in its own container so it can stand apart from the jockey. */
   body: { container: Phaser.GameObjects.Container; layers: MountLayers };
-  bodyPicked?: PickedAngle;
   runAnim: number;
 };
 

@@ -40,6 +40,7 @@ import {
   getCameraLookForState,
   cameraFromLook,
   shouldScaleHorseInCorner,
+  type CameraLook,
   type CameraState,
   type CameraStateName,
   type RaceSnapshot,
@@ -114,6 +115,8 @@ import type { GateView } from "@/game/gateViews";
 import { overlayLayout, type RaceOverlaySnapshot } from "@/game/overlayLayout";
 import { orderByPresentation } from "@/game/rankOrder";
 import { PROJECTION_CENTER, REFERENCE, type LandscapeStage, type Rect, type Stage } from "@/game/stage";
+import { INSET_LABEL, easeLook, insetAt, insetCamera as insetProjection, insetCues, insetLook, insetPlacement, sideOf, type InsetCue } from "@/game/eventInset";
+import { createInsetFrame } from "@/game/insetFrame";
 
 type Hooks = {
   onComment: (message: string) => void;
@@ -151,7 +154,6 @@ type Actor = {
   progress: number;
   shown: number;
   animTime: number;
-  picked?: PickedAngle;
   flipMismatch: boolean;
   /** Previous sheet drawn over the new one while it fades out. */
   fadeLayers: MountLayers;
@@ -163,6 +165,34 @@ type Actor = {
   /** Pooled sprites for a dismounted jockey and his riderless horse. */
   rig: IncidentRig;
 };
+
+type TitanNow = { phase: "run" | "grab" | "leave"; since: number; at: Heading; picked: PickedAngle; drawn: number };
+
+/**
+ * One projection of the world: the race camera, or the incident inset. The same sprites are painted
+ * once per view each frame. Sprite angle picks are hysteretic, so each view keeps its own.
+ */
+type View = {
+  id: "main" | "inset";
+  camera: Camera;
+  /** Last angle picked per sprite: `h<lane>` horse, `b<lane>` riderless body, `titan`. */
+  picks: Map<string, PickedAngle>;
+  titan: TitanNow | null;
+};
+
+function createView(id: View["id"], camera: Camera): View {
+  return { id, camera, picks: new Map(), titan: null };
+}
+
+/** Phaser calls `preRender` just before a camera draws, after earlier cameras have drawn. */
+class InsetCamera extends Phaser.Cameras.Scene2D.Camera {
+  beforeDraw: (() => void) | null = null;
+
+  preRender() {
+    this.beforeDraw?.();
+    super.preRender();
+  }
+}
 
 type RaceCameraDebug = {
   state: string;
@@ -274,6 +304,8 @@ declare global {
     __eventSheetBytes?: Partial<Record<EventSheetId, number>>;
     /** Dev-only: page position of the actor the incident is happening to, so captures can crop to it. */
     __raceEventFocus?: { x: number; y: number; bodyX: number; bodyY: number };
+    /** Dev-only: true hides the incident inset, for A/B captures and fps. */
+    __raceInsetOff?: boolean;
     /** Dev-only: scales the frame time so captures can land between slow headless frames. */
     __raceTimeScale?: number;
   }
@@ -393,8 +425,13 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
   /** Event sheets this race needs, loaded while the intro plays. The intro holds until they are in. */
   let eventSheets: EventSheets = {};
   let eventsReady = sheetsNeeded(race).length === 0;
-  let titanNow: { phase: "run" | "grab" | "leave"; since: number; at: Heading; picked: PickedAngle; drawn: number } | null = null;
-  let titanPicked: PickedAngle | undefined;
+  const mainView = createView("main", currentCamera);
+  const insetView = createView("inset", currentCamera);
+  const cues = insetCues(race.horses);
+  /** The inset's cue, the track side its camera stands on, and its smoothed look. Null while hidden. */
+  let insetShot: { cue: InsetCue; side: 1 | -1; look: CameraLook } | null = null;
+  let insetCamera: InsetCamera | null = null;
+  const insetFrame = createInsetFrame(parent);
   let photoLine: Phaser.GameObjects.Graphics | null = null;
   let photoLabel: Phaser.GameObjects.Text | null = null;
   let winnerSheet: string | null = null;
@@ -673,10 +710,22 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
           horse.dismount ? [{ number: horse.number, time: horse.dismount.time, cause: horse.dismount.cause, mode: horse.dismount.mode }] : [],
         );
       }
+      // Drawn after the main camera. It repaints the world from the incident's camera just before it draws.
+      insetCamera = new InsetCamera(0, 0, 1, 1);
+      insetCamera.setScene(this);
+      insetCamera.setOrigin(0, 0).setBackgroundColor(BACKDROP).setVisible(false);
+      insetCamera.beforeDraw = () => this.paintInset();
+      this.cameras.addExisting(insetCamera, false);
+      // Screen-space overlays and skill effects are placed for the main view only.
+      const mainOnly: (Phaser.GameObjects.GameObject | null)[] = [
+        ...grade, ...ghosts, debugOverlay, debugText, photoLine, photoLabel, crack, crackPlate,
+        ribbon, muzzle, tracer, beam, crownMark, slash, sparks, marks, cutPath, brakeSkid, brakeHaze,
+      ];
+      insetCamera.ignore(mainOnly.filter((object): object is Phaser.GameObjects.GameObject => object != null));
       lastComment = introLine(introClock);
       hooks.onComment(lastComment);
       this.placeHorses();
-      this.paintGate();
+      this.paintGate(currentCamera);
       created = true;
       if (stage) applyStage(this, stage);
       this.publishField("intro", null);
@@ -818,8 +867,9 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
       }
 
       this.placeHorses();
-      this.paintTitan();
+      this.paintTitan(mainView);
       this.paintTrack();
+      this.aimInset();
       this.paintPhotoFinish();
       this.publishField("racing", null);
       this.publishCameraDebug();
@@ -841,13 +891,79 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
       if (!introShowsStands(introClock)) view.showStands = false;
       view.showOuterRail = showsOuterRail(finishState);
       world?.paint(currentCamera, view, visibleArea());
-      this.paintGate();
+      this.paintGate(currentCamera);
     }
 
-    paintGate() {
+    paintGate(camera: Camera) {
       const alpha = gatePlateAlpha(wallClock, introGateSwap(introClock));
       const door = doorState(wallClock);
-      for (const view of Object.keys(alpha) as GateView[]) gatePlates?.[view].paint(currentCamera, alpha[view], door);
+      for (const view of Object.keys(alpha) as GateView[]) gatePlates?.[view].paint(camera, alpha[view], door);
+    }
+
+    /** Picks the incident the inset shows and aims its camera. Runs after the main view is placed. */
+    aimInset() {
+      const off = process.env.NODE_ENV !== "production" && window.__raceInsetOff === true;
+      const frame = stage && !off && finishState.cameraAge < 0 ? insetAt(cues, raceTime) : null;
+      const actor = frame ? actors.find((candidate) => candidate.horse.number === frame.cue.number) : undefined;
+      if (!frame || !actor || !stage || !insetCamera) {
+        insetShot = null;
+        insetCamera?.setVisible(false);
+        insetFrame.show(null, 0, "");
+        return;
+      }
+      const horse = actor.horse;
+      const subject = getLogicalAt(actor.progress, actor.runOutAt?.lane ?? laneAt(horse.lanes, raceTime));
+      const kind = frame.cue.kind;
+      const body = horse.dismount && horse.fate ? bodyAt(horse.fate, horse.dismount, raceTime, getLogicalAt) : null;
+      const titanFate = race.titan?.targetId === horse.id && horse.fate?.kind === "eaten" ? horse.fate : null;
+      const titan = race.titan && titanFate
+        ? titanAt(race.titan.enterAt, titanFate.grabAt, raceTime, getLogicalAt(titanFate.at.progress, titanFate.at.lane))
+        : null;
+      const partner = titan?.at ?? body?.at ?? null;
+      const sameJockey = insetShot?.cue.number === frame.cue.number;
+      const side = sameJockey && insetShot ? insetShot.side : sideOf(subject, currentCamera.groundX, currentCamera.groundY);
+      const want = insetLook(kind, subject, partner, side);
+      const look = sameJockey && insetShot ? easeLook(insetShot.look, want, frameDt) : want;
+      insetShot = { cue: frame.cue, side, look };
+      insetView.camera = insetProjection(look);
+
+      const { bleed, backing, scale } = stage;
+      const placed = insetPlacement(stage.hud, frame.reveal);
+      const zoom = backing.zoom;
+      const x = Math.round((placed.rect.x - bleed.x) * zoom);
+      const y = Math.round((placed.rect.y - bleed.y) * zoom);
+      const width = Math.round(placed.rect.width * zoom);
+      const height = Math.round(placed.rect.height * zoom);
+      insetCamera.setViewport(x, y, width, height);
+      insetCamera.setZoom(width / REFERENCE.width, height / REFERENCE.height);
+      insetCamera.setAlpha(placed.alpha).setVisible(placed.alpha > 0);
+      const cssPerBacking = scale / zoom;
+      insetFrame.show(
+        placed.alpha > 0
+          ? { left: x * cssPerBacking, top: y * cssPerBacking, width: width * cssPerBacking, height: height * cssPerBacking }
+          : null,
+        placed.alpha,
+        INSET_LABEL[kind],
+      );
+    }
+
+    /** Repaints the world from the inset camera. Called by the inset camera just before it draws. */
+    paintInset() {
+      if (!insetShot || !world) return;
+      const camera = insetView.camera;
+      const view = trackViewFor(cameraState.name, lastLeadProgress, segmentEnds().corner34Exit);
+      view.showStands = false;
+      view.showOuterRail = showsOuterRail(finishState);
+      // The inset draws the reference frame about a third of its size, so its ground mesh can be that much coarser.
+      const shrink = insetCamera ? REFERENCE.width / Math.max(1, insetCamera.width / (stage?.backing.zoom ?? 1)) : 1;
+      world.paint(camera, view, { x: 0, y: 0, ...REFERENCE }, Math.max(1, Math.min(4, shrink)));
+      this.paintGate(camera);
+      this.solveTitan(insetView);
+      this.paintActors(insetView);
+      this.paintTitan(insetView);
+      // The display list was sorted for the main view before any camera drew.
+      this.sys.displayList.queueDepthSort();
+      this.sys.displayList.depthSort();
     }
 
     paintPhotoFinish() {
@@ -928,14 +1044,25 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
       currentCamera = finishCamera(finishState, {
         enteredFrom: finishEnteredFrom ?? raceCamera,
       }) ?? raceCamera;
-      const intro = introGateSwap(introClock);
-      this.solveTitan();
+      mainView.camera = currentCamera;
+      this.solveTitan(mainView);
+      this.paintActors(mainView);
+      this.paintPayoff();
+      this.paintShortcut();
+      this.paintBrake();
+    }
 
+    /** Places every horse, jockey and riderless body for one view. Only the main view advances clocks, fades and latches. */
+    paintActors(view: View) {
+      const main = view.id === "main";
+      const dt = main ? frameDt : 0;
+      const camera = view.camera;
+      const intro = introGateSwap(introClock);
       for (const actor of actors) {
         const liveLane = laneAt(actor.horse.lanes, raceTime);
         let sample = trackProgress(actor.horse, raceTime);
         const finishedHorse = started && actor.horse.finishTime > 0 && raceTime > actor.horse.finishTime;
-        if (finishedHorse && actor.runOutAt == null && clearOfLineCamera(sample, liveLane)) {
+        if (main && finishedHorse && actor.runOutAt == null && clearOfLineCamera(sample, liveLane)) {
           actor.runOutAt = { progress: sample, lane: liveLane };
         }
         if (actor.runOutAt) sample = actor.runOutAt.progress;
@@ -968,13 +1095,13 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
             : logical;
         const offset = gateOffset(actor.horse.number, actor.progress, wallClock, intro);
         const heading = { ...path, x: path.x + offset.x, y: path.y + offset.y };
-        const pose = projectWithCamera(heading, currentCamera);
+        const pose = projectWithCamera(heading, camera);
         const dismount = actor.horse.dismount;
         const dismountedFor = dismount && started ? raceTime - dismount.time : -1;
         const dismounted = dismount != null && dismountedFor >= 0;
         if (dismounted && actor.mount.rideEnabled) actor.mount = disableRideLayer(actor.mount);
-        this.placeBody(actor, dismounted);
-        if (process.env.NODE_ENV !== "production" && dismounted && actor.container.visible) {
+        this.placeBody(actor, dismounted, view);
+        if (process.env.NODE_ENV !== "production" && main && dismounted && actor.container.visible) {
           const rect = this.game.canvas.getBoundingClientRect();
           const body = actor.rig.body.container;
           const toPageX = (value: number) => rect.left + (value * rect.width) / this.scale.width;
@@ -999,9 +1126,9 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
                   : casting && (kind === "start" || kind === "final-burst")
                     ? 1.9
                     : 1) * GALLOP_PLAYBACK;
-        if (started) actor.animTime += frameDt * gallopRate * playback;
+        if (started) actor.animTime += dt * gallopRate * playback;
         if (dismount && dismounted) {
-          actor.rig.runAnim += frameDt * playback * footAnimRate(dismount.mode) * (gallopRate / GALLOP_PLAYBACK);
+          actor.rig.runAnim += dt * playback * footAnimRate(dismount.mode) * (gallopRate / GALLOP_PLAYBACK);
         }
 
         actor.container.setVisible(pose.visible);
@@ -1016,11 +1143,11 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
         }
         const brakeLean = braking ? Math.sin((1 - pull) * Math.PI) * 20 : 0;
         const leanTarget = segmentAt(actor.progress) === "corner" ? 1 : 0;
-        actor.leanAmount += (leanTarget - actor.leanAmount) * (1 - Math.exp(-frameDt / CORNER_LEAN_TAU_S));
+        actor.leanAmount += (leanTarget - actor.leanAmount) * (1 - Math.exp(-dt / CORNER_LEAN_TAU_S));
         // (ty, -tx) points at the bend center on both corners of the loop.
         const inward = projectWithCamera(
           { ...heading, x: heading.x + heading.ty * LANE_GAP, y: heading.y - heading.tx * LANE_GAP },
-          currentCamera,
+          camera,
         );
         const inwardLength = Math.hypot(inward.x - pose.x, inward.y - pose.y);
         const inwardScreenX = inwardLength > 1e-6 ? (inward.x - pose.x) / inwardLength : 0;
@@ -1034,18 +1161,19 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
           shouldScaleHorseInCorner(cameraState);
         const closeupScale = inCornerCloseup ? 1.15 : 1;
         const drawn = horseSpriteScale(pose.scale) * punch * closeupScale;
-        const toCamX = currentCamera.groundX - heading.x;
-        const toCamY = currentCamera.groundY - heading.y;
-        const view = headingView(heading.tx, heading.ty, toCamX, toCamY);
-        const previous = actor.picked;
-        const picked = pickHorseAngle(view, cameraElevationDeg(currentCamera.height, toCamX, toCamY), previous);
-        actor.picked = picked;
-        if (actor.horse.id === race.ranking[0]?.id) winnerSheet = `${picked.set}_a${picked.index} flip=${picked.flip}`;
-        if (process.env.NODE_ENV !== "production") {
+        const toCamX = camera.groundX - heading.x;
+        const toCamY = camera.groundY - heading.y;
+        const seen = headingView(heading.tx, heading.ty, toCamX, toCamY);
+        const pickKey = `h${actor.horse.number}`;
+        const previous = view.picks.get(pickKey);
+        const picked = pickHorseAngle(seen, cameraElevationDeg(camera.height, toCamX, toCamY), previous);
+        view.picks.set(pickKey, picked);
+        if (main && actor.horse.id === race.ranking[0]?.id) winnerSheet = `${picked.set}_a${picked.index} flip=${picked.flip}`;
+        if (process.env.NODE_ENV !== "production" && main) {
           // pose.flipX is undefined when travel projects straight up or down the screen.
-          const mismatch = picked.flip !== pose.flipX && view.side >= 0.05 && Math.abs(pose.tangentX) >= 0.05;
+          const mismatch = picked.flip !== pose.flipX && seen.side >= 0.05 && Math.abs(pose.tangentX) >= 0.05;
           if (mismatch && !actor.flipMismatch) {
-            console.warn("heading flip mismatch", actor.horse.number, JSON.stringify({ side: view.side, sheetYaw: view.sheetYaw, tangentX: pose.tangentX, tangentY: pose.tangentY, progress: actor.progress }));
+            console.warn("heading flip mismatch", actor.horse.number, JSON.stringify({ side: seen.side, sheetYaw: seen.sheetYaw, tangentX: pose.tangentX, tangentY: pose.tangentY, progress: actor.progress }));
             window.__headingFlipMismatch = (window.__headingFlipMismatch ?? 0) + 1;
           }
           actor.flipMismatch = mismatch;
@@ -1053,7 +1181,7 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
         const angle = HORSE_ANGLES[picked.set][picked.index];
         if (!angle) continue;
         const customSheets = actor.mount.horse != null || actor.mount.rider != null;
-        if (previous && (previous.set !== picked.set || previous.index !== picked.index) && !customSheets) {
+        if (main && previous && (previous.set !== picked.set || previous.index !== picked.index) && !customSheets) {
           actor.angleFade = { from: previous, age: 0 };
         }
         const frame = started ? gallopFrame(actor.horse.number, actor.animTime) : IDLE_FRAME;
@@ -1137,24 +1265,25 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
         }
         const fadeLayers = actor.fadeLayers;
         const angleFade = actor.angleFade;
-        if (angleFade) angleFade.age += frameDt;
+        if (angleFade) angleFade.age += dt;
         const fadeAge = angleFade ? angleFade.age / ANGLE_FADE_S : 1;
         const fromAngle = angleFade ? HORSE_ANGLES[angleFade.from.set][angleFade.from.index] : undefined;
-        if (angleFade && fromAngle && fadeAge < 1 && !customSheets) {
+        if (main && angleFade && fromAngle && fadeAge < 1 && !customSheets) {
           paintMount(actor, fadeLayers, fromAngle, { ...angleFade.from, flip: picked.flip }, frame, drawn, mounted, recoilX, recoilY);
           for (const layer of [fadeLayers.sprite, fadeLayers.marks, fadeLayers.rider, fadeLayers.silks]) {
             layer.setAlpha((1 - fadeAge) * fade).setAngle(actor.sprite.angle);
           }
           tintMount(fadeLayers, actor.horse.number, tint, tintMode);
         } else {
-          actor.angleFade = undefined;
+          // The inset skips the crossfade but leaves the main view's fade running.
+          if (main) actor.angleFade = undefined;
           fadeLayers.sprite.setVisible(false);
           fadeLayers.marks.setVisible(false);
           fadeLayers.rider.setVisible(false);
           fadeLayers.silks.setVisible(false);
         }
         if (dismount && dismounted) {
-          const trail = dismount.mode === "super" && dismountedFor >= FOOT_START_S ? this.trailOffsets(actor, pose) : [];
+          const trail = dismount.mode === "super" && dismountedFor >= FOOT_START_S ? this.trailOffsets(actor, pose, camera) : [];
           const placed = paintJockey(
             actor.rig,
             {
@@ -1193,40 +1322,40 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
         const word = (dismount && dismounted ? stampWord(dismount, dismountedFor) : "") || skillWord;
         actor.stamp.setText(word).setVisible(word.length > 0);
       }
-      this.paintPayoff();
-      this.paintShortcut();
-      this.paintBrake();
     }
 
+
     /** Screen offsets of the super jockey's recent positions, newest first. */
-    trailOffsets(actor: Actor, pose: { x: number; y: number }) {
+    trailOffsets(actor: Actor, pose: { x: number; y: number }, camera: Camera) {
       return trailTimes(raceTime).map((time) => {
         const at = projectWithCamera(
           getLogicalAt(trackProgress(actor.horse, time), laneAt(actor.horse.lanes, time)),
-          currentCamera,
+          camera,
         );
         return { x: at.x - pose.x, y: at.y - pose.y };
       });
     }
 
     /** The riderless horse after its jockey has left: down, walking off, grazing, or held in the giant's hand. */
-    placeBody(actor: Actor, dismounted: boolean) {
+    placeBody(actor: Actor, dismounted: boolean, view: View) {
       const { dismount, fate, number } = actor.horse;
       const rig = actor.rig;
       const placement = dismounted && dismount && fate ? bodyAt(fate, dismount, raceTime, getLogicalAt) : null;
       const container = rig.body.container;
       const heading = placement?.at;
-      const pose = heading ? projectWithCamera(heading, currentCamera) : null;
+      const camera = view.camera;
+      const pose = heading ? projectWithCamera(heading, camera) : null;
       container.setVisible(Boolean(placement && pose?.visible));
       if (!placement || !heading || !pose?.visible) return;
-      const toCamX = currentCamera.groundX - heading.x;
-      const toCamY = currentCamera.groundY - heading.y;
+      const toCamX = camera.groundX - heading.x;
+      const toCamY = camera.groundY - heading.y;
+      const pickKey = `b${number}`;
       const picked = pickHorseAngle(
         headingView(heading.tx, heading.ty, toCamX, toCamY),
-        cameraElevationDeg(currentCamera.height, toCamX, toCamY),
-        rig.bodyPicked,
+        cameraElevationDeg(camera.height, toCamX, toCamY),
+        view.picks.get(pickKey),
       );
-      rig.bodyPicked = picked;
+      view.picks.set(pickKey, picked);
       const angle = HORSE_ANGLES[picked.set][picked.index];
       if (!angle) return;
       const drawn = horseSpriteScale(pose.scale);
@@ -1236,7 +1365,8 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
       let shownY = pose.y;
       if (lifted) {
         // The horse stays put while the hand closes, then follows the hand.
-        const hand = titanNow && placement.since >= GRAB_CLOSE_S ? grabHandDelta(eventSheets, titanNow.picked, titanNow.drawn, placement.since) : null;
+        const titan = view.titan;
+        const hand = titan && placement.since >= GRAB_CLOSE_S ? grabHandDelta(eventSheets, titan.picked, titan.drawn, placement.since) : null;
         shownX += hand?.x ?? 0;
         shownY += (hand?.y ?? 0) + 0.35 * metrePx * placement.lift;
         const lean = picked.flip ? -1 : 1;
@@ -1258,32 +1388,34 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
     }
 
     /** The giant's place on the path and the view it is drawn from, shared by the giant and the horse in its hand. */
-    solveTitan() {
+    solveTitan(view: View) {
       const plan = race.titan;
       const fate = plan ? race.horses.find((horse) => horse.id === plan.targetId)?.fate : undefined;
       const placed =
         plan && started && fate?.kind === "eaten"
           ? titanAt(plan.enterAt, fate.grabAt, raceTime, getLogicalAt(fate.at.progress, fate.at.lane))
           : null;
-      const pose = placed ? projectWithCamera(placed.at, currentCamera) : null;
+      const camera = view.camera;
+      const pose = placed ? projectWithCamera(placed.at, camera) : null;
       if (!placed || !pose?.visible) {
-        titanNow = null;
+        view.titan = null;
         return;
       }
-      const toCamX = currentCamera.groundX - placed.at.x;
-      const toCamY = currentCamera.groundY - placed.at.y;
-      titanPicked = pickHorseAngle(
+      const toCamX = camera.groundX - placed.at.x;
+      const toCamY = camera.groundY - placed.at.y;
+      const picked = pickHorseAngle(
         headingView(placed.at.tx, placed.at.ty, toCamX, toCamY),
-        cameraElevationDeg(currentCamera.height, toCamX, toCamY),
-        titanPicked,
+        cameraElevationDeg(camera.height, toCamX, toCamY),
+        view.picks.get("titan"),
       );
-      titanNow = { phase: placed.phase, since: placed.since, at: placed.at, picked: titanPicked, drawn: horseSpriteScale(pose.scale) };
+      view.picks.set("titan", picked);
+      view.titan = { phase: placed.phase, since: placed.since, at: placed.at, picked, drawn: horseSpriteScale(pose.scale) };
     }
 
-    paintTitan() {
+    paintTitan(view: View) {
       if (!titanSprite) return;
-      const now = titanNow;
-      const pose = now ? projectWithCamera(now.at, currentCamera) : null;
+      const now = view.titan;
+      const pose = now ? projectWithCamera(now.at, view.camera) : null;
       if (!now || !pose?.visible) {
         titanSprite.setVisible(false);
         return;
@@ -1825,13 +1957,20 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
   return {
     setStage(next) {
       waitingForLandscape = next.kind === "portrait";
-      if (next.kind === "portrait") return;
+      if (next.kind === "portrait") {
+        // The scene stops updating while portrait, so the inset frame would stay up over the rotate prompt.
+        insetFrame.show(null, 0, "");
+        return;
+      }
       stage = next;
       if (created) applyStage(game.scene.getScene("race"), next);
     },
     start() {
       armed = true;
     },
-    destroy: (removeCanvas) => game.destroy(removeCanvas),
+    destroy: (removeCanvas) => {
+      insetFrame.destroy();
+      game.destroy(removeCanvas);
+    },
   };
 }
