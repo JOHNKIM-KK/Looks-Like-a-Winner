@@ -45,12 +45,12 @@ export const INCIDENT_TUNING = {
   bikeFrom: 0.5,
   bikeTo: 3.0,
   bikeRampS: 7,
-  modeWeights: { run: 0.6, super: 0.2, bike: 0.2 } satisfies Record<FootMode, number>,
+  modeWeights: { run: 0.4, super: 0.3, bike: 0.3 } satisfies Record<FootMode, number>,
   /** No bike when less than this share of the race is left. */
   bikeMinRemaining: 0.12,
-  collisionChance: 0.45,
-  titanChance: 0.15,
-  grazeChance: 0.15,
+  collisionChance: 0.6,
+  titanChance: 0.22,
+  grazeChance: 0.22,
   /** Incident window and spacing. */
   firstAt: 4,
   minGap: 4,
