@@ -1,4 +1,10 @@
-import { ENGINE_PX_PER_M, STRAIGHT, innerRailRadius, referenceDistance, trackPoint } from "@/game/track";
+import {
+  ENGINE_PX_PER_M,
+  STRAIGHT,
+  innerRailRadius,
+  referenceDistance,
+  trackPoint,
+} from "@/game/track";
 import { HORSE_LENGTH_M } from "./lanes";
 import { mixSeed, mulberry32 } from "./rng";
 
@@ -21,7 +27,12 @@ export type Dismount = {
 export type HorseFate =
   | { kind: "down"; at: TrackSpot }
   | { kind: "eaten"; at: TrackSpot; titanFrom: number; grabAt: number }
-  | { kind: "graze"; from: TrackSpot; spot: { x: number; y: number }; walkUntil: number };
+  | {
+      kind: "graze";
+      from: TrackSpot;
+      spot: { x: number; y: number };
+      walkUntil: number;
+    };
 
 export type TitanPlan = { enterAt: number; targetId: string };
 
@@ -45,10 +56,16 @@ export const INCIDENT_TUNING = {
   bikeFrom: 0.5,
   bikeTo: 3.0,
   bikeRampS: 7,
-  modeWeights: { run: 0.4, super: 0.3, bike: 0.3 } satisfies Record<FootMode, number>,
+  modeWeights: { run: 0.4, super: 0.3, bike: 0.3 } satisfies Record<
+    FootMode,
+    number
+  >,
   /** No bike when less than this share of the race is left. */
   bikeMinRemaining: 0.12,
+  /** Each roll is independent, so one race can stack every event. */
   collisionChance: 0.6,
+  /** Chance of a second collision, given the first. */
+  secondCollisionChance: 0.4,
   titanChance: 0.22,
   grazeChance: 0.22,
   /** Incident window and spacing. */
@@ -82,10 +99,13 @@ export function footSpeedFactor(mode: FootMode, sinceDismount: number) {
   const moving = sinceDismount - FOOT_START;
   if (moving <= 0) return 0;
   if (mode === "run") return T.runFactor;
-  if (mode === "super") return T.superFactor * Math.min(1, moving / T.superRampS);
+  if (mode === "super")
+    return T.superFactor * Math.min(1, moving / T.superRampS);
   const rolling = moving - T.bikeSummonS;
   if (rolling <= 0) return 0;
-  return T.bikeFrom + (T.bikeTo - T.bikeFrom) * smoothstep(rolling / T.bikeRampS);
+  return (
+    T.bikeFrom + (T.bikeTo - T.bikeFrom) * smoothstep(rolling / T.bikeRampS)
+  );
 }
 
 /** Debug URL override: `?incident=collision|titan|graze&mode=run|super|bike`. Unknown values are dropped. */
@@ -94,12 +114,17 @@ export function parseForcedIncident(search: string): ForcedIncident | null {
   const cause = params.get("incident");
   const mode = params.get("mode");
   const forced: ForcedIncident = {};
-  if (cause === "collision" || cause === "titan" || cause === "graze") forced.cause = cause;
+  if (cause === "collision" || cause === "titan" || cause === "graze")
+    forced.cause = cause;
   if (mode === "run" || mode === "super" || mode === "bike") forced.mode = mode;
   return forced.cause || forced.mode ? forced : null;
 }
 
-export function rollMode(random: () => number, progress: number, forced?: FootMode): FootMode {
+export function rollMode(
+  random: () => number,
+  progress: number,
+  forced?: FootMode,
+): FootMode {
   if (forced) return forced;
   const weights = { ...T.modeWeights };
   if (1 - progress < T.bikeMinRemaining) weights.bike = 0;
@@ -123,11 +148,11 @@ export type FieldEntry = {
   racing: boolean;
 };
 
-type BigPlan = { kind: "titan" | "graze"; at: number; count: number };
-
 export type IncidentSchedule = {
-  collisionEarliest: number | null;
-  big: BigPlan | null;
+  /** Earliest start of each collision, ascending. */
+  collisions: number[];
+  titanAt: number | null;
+  graze: { at: number; count: number } | null;
   forced: ForcedIncident | null;
 };
 
@@ -140,49 +165,75 @@ function round1(value: number) {
 }
 
 /** Decides up front which incidents this race may have and when they may start. */
-export function planIncidents(seed: number, forced: ForcedIncident | null = null): IncidentSchedule {
+export function planIncidents(
+  seed: number,
+  forced: ForcedIncident | null = null,
+): IncidentSchedule {
   const random = mulberry32(mixSeed(seed, 7000));
   const collisionRoll = random();
   const collisionAt = round1(between(random, T.collisionEarliest));
-  const bigRoll = random();
-  const titanAt = round1(between(random, T.titanEnter));
+  const secondRoll = random();
+  const secondAt = round1(between(random, T.collisionEarliest));
+  const titanRoll = random();
+  const titanEnter = round1(between(random, T.titanEnter));
+  const grazeRoll = random();
   const grazeAt = round1(between(random, T.grazeAt));
-  const grazeCount = Math.floor(between(random, [T.grazeTop[0], T.grazeTop[1] + 1]));
-
-  let collisionEarliest = collisionRoll < T.collisionChance ? collisionAt : null;
-  let big: BigPlan | null = null;
-  if (bigRoll < T.titanChance) big = { kind: "titan", at: titanAt, count: 1 };
-  else if (bigRoll < T.titanChance + T.grazeChance) big = { kind: "graze", at: grazeAt, count: grazeCount };
+  const grazeCount = Math.floor(
+    between(random, [T.grazeTop[0], T.grazeTop[1] + 1]),
+  );
 
   if (forced?.cause) {
-    collisionEarliest = null;
-    big = null;
-    if (forced.cause === "collision") collisionEarliest = T.firstAt + 1;
-    if (forced.cause === "titan") big = { kind: "titan", at: 7 + (titanAt % 1), count: 1 };
-    if (forced.cause === "graze") big = { kind: "graze", at: 8 + (grazeAt % 1), count: grazeCount };
+    return {
+      collisions: forced.cause === "collision" ? [T.firstAt + 1] : [],
+      titanAt: forced.cause === "titan" ? 7 + (titanEnter % 1) : null,
+      graze:
+        forced.cause === "graze"
+          ? { at: 8 + (grazeAt % 1), count: grazeCount }
+          : null,
+      forced,
+    };
   }
-  return { collisionEarliest, big, forced };
-}
-
-/** Planned dismount time of the big event. A titan lands its grab after the run-in. */
-function bigDismountAt(big: BigPlan) {
-  return big.kind === "titan" ? big.at + T.titanRunInS : big.at;
+  const collisions: number[] = [];
+  if (collisionRoll < T.collisionChance) {
+    collisions.push(collisionAt);
+    if (secondRoll < T.secondCollisionChance)
+      collisions.push(Math.max(collisionAt, secondAt) + T.minGap);
+  }
+  return {
+    collisions,
+    titanAt: titanRoll < T.titanChance ? titanEnter : null,
+    graze:
+      grazeRoll < T.grazeChance ? { at: grazeAt, count: grazeCount } : null,
+    forced,
+  };
 }
 
 export type IncidentDirector = {
   /** Call once per sim step, before speeds. Returns the dismounts created at `time`. */
-  step(time: number, field: readonly FieldEntry[]): { id: string; dismount: Dismount }[];
+  step(
+    time: number,
+    field: readonly FieldEntry[],
+  ): { id: string; dismount: Dismount }[];
   plan(): IncidentPlan;
 };
 
 /** Infield spot well inside the inner rail, on the same side of the oval as the horse. */
-export function infieldSpot(from: TrackSpot, index: number, random: () => number) {
+export function infieldSpot(
+  from: TrackSpot,
+  index: number,
+  random: () => number,
+) {
   const at = trackPoint(from.progress, from.lane);
-  const core = Math.min(Math.max(at.x, -STRAIGHT * T.infieldCoreHalf), STRAIGHT * T.infieldCoreHalf);
+  const core = Math.min(
+    Math.max(at.x, -STRAIGHT * T.infieldCoreHalf),
+    STRAIGHT * T.infieldCoreHalf,
+  );
   const dx = at.x - core;
   const dy = at.y;
   const length = Math.hypot(dx, dy) || 1;
-  const depth = Math.min(length, innerRailRadius() * T.infieldDepth) * (0.9 + random() * 0.2);
+  const depth =
+    Math.min(length, innerRailRadius() * T.infieldDepth) *
+    (0.9 + random() * 0.2);
   const side = (index - 1) * T.infieldSpreadPx;
   const x = core + (dx / length) * depth + side;
   return {
@@ -191,18 +242,30 @@ export function infieldSpot(from: TrackSpot, index: number, random: () => number
   };
 }
 
-export function createDirector(seed: number, schedule: IncidentSchedule): IncidentDirector {
+export function createDirector(
+  seed: number,
+  schedule: IncidentSchedule,
+): IncidentDirector {
   const random = mulberry32(mixSeed(seed, 7100));
-  const plan: IncidentPlan = { dismounts: new Map(), fates: new Map(), titan: null };
+  const plan: IncidentPlan = {
+    dismounts: new Map(),
+    fates: new Map(),
+    titan: null,
+  };
   const forcedMode = schedule.forced?.mode;
   const forcedCause = schedule.forced?.cause;
-  const bigAt = schedule.big ? bigDismountAt(schedule.big) : null;
-  let collisionDone = false;
-  let bigDone = false;
+  let collisionsDone = 0;
+  let titanDone = schedule.titanAt === null;
+  let grazeDone = schedule.graze === null;
   let titanGrabAt: number | null = null;
   let lastIncident = -Infinity;
 
-  function leave(entry: FieldEntry, time: number, cause: DismountCause, partnerId?: string): Dismount {
+  function leave(
+    entry: FieldEntry,
+    time: number,
+    cause: DismountCause,
+    partnerId?: string,
+  ): Dismount {
     const horseAt = { progress: entry.progress, lane: entry.lane };
     const dismount: Dismount = {
       time,
@@ -236,55 +299,108 @@ export function createDirector(seed: number, schedule: IncidentSchedule): Incide
   return {
     step(time, field) {
       const born: { id: string; dismount: Dismount }[] = [];
-      const mounted = field.filter((entry) => entry.mounted && entry.racing && entry.progress < 1);
-      const leader = field.reduce((best, entry) => Math.max(best, entry.progress), 0);
-      const open = leader <= T.leaderCutoff && time >= T.firstAt && time - lastIncident >= T.minGap;
+      const mounted = field.filter(
+        (entry) => entry.mounted && entry.racing && entry.progress < 1,
+      );
+      const leader = field.reduce(
+        (best, entry) => Math.max(best, entry.progress),
+        0,
+      );
+      const open =
+        leader <= T.leaderCutoff &&
+        time >= T.firstAt &&
+        time - lastIncident >= T.minGap;
 
-      const big = schedule.big;
-      if (big && !bigDone) {
-        if (big.kind === "titan") {
-          if (titanGrabAt === null && time >= big.at) {
-            const pool = field.filter((entry) => entry.mounted && entry.racing && entry.progress < 1);
-            const target = pool.length > 0 && leader <= T.leaderCutoff ? pool[Math.floor(random() * pool.length)] : undefined;
-            if (target) {
-              plan.titan = { enterAt: time, targetId: target.id };
-              titanGrabAt = time + T.titanRunInS;
-            } else {
-              bigDone = true;
-            }
+      /** A pending titan owns the screen from its entrance until the grab. */
+      const titanSoon =
+        !titanDone &&
+        schedule.titanAt !== null &&
+        time + T.minGap >= schedule.titanAt;
+      const grazeSoon =
+        !grazeDone &&
+        schedule.graze !== null &&
+        Math.abs(time - schedule.graze.at) < T.minGap;
+
+      if (!titanDone && schedule.titanAt !== null) {
+        if (titanGrabAt === null && time >= schedule.titanAt) {
+          const pool = field.filter(
+            (entry) => entry.mounted && entry.racing && entry.progress < 1,
+          );
+          const target =
+            pool.length > 0 && leader <= T.leaderCutoff
+              ? pool[Math.floor(random() * pool.length)]
+              : undefined;
+          if (target) {
+            plan.titan = { enterAt: time, targetId: target.id };
+            titanGrabAt = time + T.titanRunInS;
+          } else {
+            titanDone = true;
           }
-          if (titanGrabAt !== null && time + 1e-6 >= titanGrabAt && plan.titan) {
-            const target = field.find((entry) => entry.id === plan.titan?.targetId);
-            if (target && target.mounted && target.racing) {
-              const dismount = leave(target, time, "titan");
-              plan.fates.set(target.id, { kind: "eaten", at: dismount.horseAt, titanFrom: plan.titan.enterAt, grabAt: time });
-              born.push({ id: target.id, dismount });
-            }
-            bigDone = true;
+        }
+        if (titanGrabAt !== null && time + 1e-6 >= titanGrabAt && plan.titan) {
+          const target = field.find(
+            (entry) => entry.id === plan.titan?.targetId,
+          );
+          if (target && target.mounted && target.racing) {
+            const dismount = leave(target, time, "titan");
+            plan.fates.set(target.id, {
+              kind: "eaten",
+              at: dismount.horseAt,
+              titanFrom: plan.titan.enterAt,
+              grabAt: time,
+            });
+            born.push({ id: target.id, dismount });
           }
-        } else if (open && time >= big.at) {
-          const top = [...mounted].sort((a, b) => b.progress - a.progress).slice(0, big.count);
-          top.forEach((entry, index) => {
-            const dismount = leave(entry, time, "graze");
-            const spot = infieldSpot(dismount.horseAt, index, random);
-            plan.fates.set(entry.id, { kind: "graze", from: dismount.horseAt, spot, walkUntil: time + T.grazeWalkS });
-            born.push({ id: entry.id, dismount });
-          });
-          bigDone = true;
+          titanDone = true;
         }
       }
 
-      const nearBig = bigAt !== null && !bigDone && Math.abs(time - bigAt) < T.minGap;
-      const wantsCollision = schedule.collisionEarliest !== null && !collisionDone && time >= schedule.collisionEarliest;
-      if (wantsCollision && open && !nearBig && born.length === 0) {
+      const graze = schedule.graze;
+      if (
+        graze &&
+        !grazeDone &&
+        open &&
+        !titanSoon &&
+        born.length === 0 &&
+        time >= graze.at
+      ) {
+        const top = [...mounted]
+          .sort((a, b) => b.progress - a.progress)
+          .slice(0, graze.count);
+        top.forEach((entry, index) => {
+          const dismount = leave(entry, time, "graze");
+          const spot = infieldSpot(dismount.horseAt, index, random);
+          plan.fates.set(entry.id, {
+            kind: "graze",
+            from: dismount.horseAt,
+            spot,
+            walkUntil: time + T.grazeWalkS,
+          });
+          born.push({ id: entry.id, dismount });
+        });
+        grazeDone = true;
+      }
+
+      const nextCollision = schedule.collisions[collisionsDone];
+      const wantsCollision =
+        nextCollision !== undefined && time >= nextCollision;
+      if (
+        wantsCollision &&
+        open &&
+        !titanSoon &&
+        !grazeSoon &&
+        born.length === 0
+      ) {
         const pair = nearPair(mounted, forcedCause === "collision");
         if (pair) {
           const aFalls = random() < 0.5;
-          const [faller, partner] = aFalls ? [pair.a, pair.b] : [pair.b, pair.a];
+          const [faller, partner] = aFalls
+            ? [pair.a, pair.b]
+            : [pair.b, pair.a];
           const dismount = leave(faller, time, "collision", partner.id);
           plan.fates.set(faller.id, { kind: "down", at: dismount.horseAt });
           born.push({ id: faller.id, dismount });
-          collisionDone = true;
+          collisionsDone += 1;
         }
       }
       return born;
