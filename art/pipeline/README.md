@@ -19,6 +19,10 @@ Requirements: Blender 5.x on `PATH` (`brew install --cask blender`, or set `BLEN
 Useful flags: `--sets straight|corner|giant`, `--angles 0,2`, `--samples 16` (fast preview), `--out DIR`.
 Contact sheets: `python art/pipeline/contact_json.py public/vehicles/ride.json out.png [mask]`.
 
+After you render or edit any sheet, run `node scripts/compress-textures.mts <path filter>` (needs `brew install basis_universal webp`).
+The game draws the GPU-compressed copies (`*.astc.ktx.gz`, `*.bc7.ktx.gz`) and the baked `*_lane_*` and `*_shadow_*` sheets, not the masks.
+`scripts/compressedTextures.test.ts` fails when a webp and its compressed copies differ in size.
+
 Files: `lib.py` (camera, light, render, pose blending), `horse.py` (saddle cloth, plate, colors), `human.py` + `bike.py` + `titan.py` (the other assets),
 `render_horse.py` / `render_asset.py` (Blender side), `make_*.py` + `sheetlib.py` (crop, anchor, webp, JSON).
 
