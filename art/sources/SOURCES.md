@@ -14,3 +14,23 @@ Rejected: the other motorcycles on Poly Pizza found by search are CC-BY 3.0 (Pol
 Refetch: every file is under 2 MB and committed, so nothing is gitignored. To refetch, download the `.glb` URL above into the same path.
 The saddle cloth, number plate, helmet and the giant's proportions are made in Blender by `art/pipeline` (original work, same CC0 terms as the repo).
 The giant is an original design built from the Quaternius Man (stretched limbs and neck, pale skin, black eyes). It does not copy any existing character.
+
+## Audio
+
+No audio file is downloaded or shipped. Every sound is synthesised at runtime from code in `game/audio/synth.ts` (oscillators, filtered noise, Karplus-Strong plucks), rendered into buffers in the browser on demand. It is original work under the repo's own terms. No recordings, samples or third-party sound packs are used, and the music is original note data written for this game, not modelled on any existing soundtrack.
+
+| Cue | Renderer in `synth.ts` | Source | License |
+|---|---|---|---|
+| Title/lobby music loop (D major, 104 BPM) | `lobbyLoop` | original synthesis + original composition | CC0 (original work, same terms as the repo) |
+| Race music base loop (A minor, 152 BPM, gallop bass + kit) | `raceBaseLoop` | original synthesis + original composition | CC0 (original work) |
+| Race tension layer (strings, brass stabs, rising line) | `raceTensionLoop` | original synthesis + original composition | CC0 (original work) |
+| Result sting (A major brass flourish, timpani) | `stingOneShot` | original synthesis + original composition | CC0 (original work) |
+| Crowd bed, finish cheer, incident gasp | `crowdBed`, `cheer`, `gasp` | formant-filtered synthetic voices | CC0 (original work) |
+| Hoofbeats (single horse and pack loops) | `hooves` | synthetic thumps on a four-beat gallop | CC0 (original work) |
+| Start bell, stall gates | `bell`, `gate` | inharmonic partials; resonant noise clanks | CC0 (original work) |
+| Collision thud, whinny | `thud`, `whinny` | pitch-swept sine + noise; formant-filtered saw | CC0 (original work) |
+| Giant step, roar, chomp | `titanStep`, `titanRoar`, `chomp` | sub boom; growled saw through formants; noise crunches | CC0 (original work) |
+| Graze, superhuman whoosh, bike pop, bike engine | `graze`, `whoosh`, `bikePop`, `engineLoop` | filtered noise; band sweep; pop + pings; pulse train | CC0 (original work) |
+| UI click | `click` | short sine blip | CC0 (original work) |
+
+Download size: 0 audio bytes. The audio code (`game/audio/*.ts` without tests) is about 15 KB gzipped source.
