@@ -6,6 +6,7 @@ import { FOOT_SCALE, FOOT_ANGLES, fallFrame, fallHeightM, footKey, pickFootAngle
 import type { PickedAngle } from "./horseVisual";
 import { multiplyTint } from "./horseVisual";
 import { BIKE_SWAP_S, FOOT_START_S, GRAB_CLOSE_S, TITAN_GRAB_S, type BodyPlacement, type TitanPhase } from "./fallenHorse";
+import { loadSheet } from "./sheetLoader";
 import { addRowFrames, paintGallop } from "./spriteFrames";
 
 export type MountLayers = {
@@ -37,7 +38,7 @@ const WALK_STRIDE_M = 1.7;
 export function preloadFootSheets(scene: Phaser.Scene) {
   for (const action of ["run", "fall"] as const) {
     for (const set of ["straight", "corner"] as const) {
-      for (const angle of FOOT_ANGLES[action][set]) scene.load.image(footKey(action, set, angle.index), `/jockey/${angle.colorFile}`);
+      for (const angle of FOOT_ANGLES[action][set]) loadSheet(scene.load, footKey(action, set, angle.index), `/jockey/${angle.colorFile}`);
     }
   }
 }

@@ -7,6 +7,7 @@ import { clothOverlayPixels, silksOverlayPixels, type OverlayPaint, type PickedA
  */
 export type EventSheetId = "fall" | "down" | "walk" | "graze" | "ride" | "titanRun" | "titanGrab";
 
+/** `overlay` paints the lane layer from color + mask; scripts/compress-textures.mts bakes it, the game only checks it is set. */
 export type SheetSpec = { dir: string; name: string; overlay: OverlayPaint | null };
 
 export const SPECS: Record<EventSheetId, SheetSpec> = {
@@ -116,10 +117,6 @@ export function eventKey(id: EventSheetId, set: SetName, index: number) {
 /** Lane-tintable overlay: saddle cloth and plate for horses; silks, cap and tank for the bike. Null for sheets with no mask. */
 export function overlayKey(id: EventSheetId, set: SetName, index: number) {
   return SPECS[id].overlay ? `ev-${id}-lane-${set}-${index}` : null;
-}
-
-export function maskKey(id: EventSheetId, set: SetName, index: number) {
-  return `ev-${id}-mask-${set}-${index}`;
 }
 
 export function jsonKey(id: EventSheetId) {
