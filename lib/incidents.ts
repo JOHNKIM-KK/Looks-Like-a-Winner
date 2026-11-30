@@ -56,7 +56,7 @@ export const INCIDENT_TUNING = {
   bikeFrom: 0.5,
   bikeTo: 3.0,
   bikeRampS: 7,
-  modeWeights: { run: 0.4, super: 0.3, bike: 0.3 } satisfies Record<
+  modeWeights: { run: 0.2, super: 0.3, bike: 0.5 } satisfies Record<
     FootMode,
     number
   >,
@@ -66,7 +66,7 @@ export const INCIDENT_TUNING = {
   collisionChance: 0.6,
   /** Chance of a second collision, given the first. */
   secondCollisionChance: 0.4,
-  titanChance: 0.22,
+  titanChance: 0.35,
   grazeChance: 0.22,
   /** Incident window and spacing. */
   firstAt: 4,

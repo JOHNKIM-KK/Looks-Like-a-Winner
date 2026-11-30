@@ -71,7 +71,11 @@ describe("director", () => {
       }
       for (const entry of dismounts) {
         expect(entry.time).toBeGreaterThanOrEqual(T.firstAt);
-        const index = Math.round(entry.time / 0.1);
+        const decidedAt =
+          entry.cause === "titan"
+            ? (result.titan?.enterAt ?? entry.time)
+            : entry.time;
+        const index = Math.round(decidedAt / 0.1);
         const leader = Math.max(
           ...result.horses.map((horse) => horse.samples[index] ?? 0),
         );
