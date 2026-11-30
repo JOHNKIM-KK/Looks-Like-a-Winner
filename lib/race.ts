@@ -156,6 +156,8 @@ const FINAL_SPURT = 1.12;
 const ENDS = segmentEnds();
 /** Start skills still land in the chute, not across the whole early section. */
 const START_SEGMENT = ENDS.chuteEnd;
+/** Share of each horse's pace edge that applies before the first corner, so the pack leaves the chute bunched. */
+const EARLY_PACE_SPREAD = 0.55;
 const RACE_LENGTH_M = referenceDistance() / ENGINE_PX_PER_M;
 
 type Runner = {
@@ -213,6 +215,7 @@ function speedAt(stats: HorseStats, progress: number) {
   if (kind === "straight") {
     phase = 1 + ((stats.accel - 60) / 100) * 0.95;
     if (progress < START_SEGMENT) phase += ((stats.start - 60) / 100) * 2.4;
+    if (progress < ENDS.corner12Entry) phase = 1 + (phase - 1) * EARLY_PACE_SPREAD;
   } else if (kind === "corner") {
     phase = 1 + ((stats.corner - 60) / 100) * 0.55;
   } else {
