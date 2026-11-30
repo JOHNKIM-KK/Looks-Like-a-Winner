@@ -12,6 +12,7 @@
  * lane-tint overlay the game used to bake on the CPU at load. Horse sheets get `_shadow_` sheets the same way.
  * Compressed data is premultiplied, because Phaser blends premultiplied and cannot premultiply a compressed upload.
  * Every image is padded to a multiple of 4 (the block size); frames are addressed in pixels, so the pad is never drawn.
+ * Compressed images are stored bottom row first, the order Phaser's flipped image uploads use (see gpuReady).
  */
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -93,7 +94,11 @@ function pngBytes({ width, height, pixels }: Rgba) {
   return Buffer.concat([signature, chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw, { level: 6 })), chunk("IEND", Buffer.alloc(0))]);
 }
 
-/** Premultiplied, padded with transparent texels to whole 4x4 blocks. */
+/**
+ * Premultiplied, padded with transparent texels to whole 4x4 blocks, and stored bottom row first:
+ * Phaser uploads images with UNPACK_FLIP_Y_WEBGL and computes frame UVs for that storage, but
+ * compressedTexImage2D ignores the flag. Flipping the padded image keeps v = 1 - y / paddedHeight right.
+ */
 function gpuReady({ width, height, pixels }: Rgba): Rgba {
   const paddedW = Math.ceil(width / 4) * 4;
   const paddedH = Math.ceil(height / 4) * 4;
@@ -101,7 +106,7 @@ function gpuReady({ width, height, pixels }: Rgba): Rgba {
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       const src = (y * width + x) * 4;
-      const dst = (y * paddedW + x) * 4;
+      const dst = ((paddedH - 1 - y) * paddedW + x) * 4;
       const alpha = pixels[src + 3] ?? 0;
       out[dst] = Math.round(((pixels[src] ?? 0) * alpha) / 255);
       out[dst + 1] = Math.round(((pixels[src + 1] ?? 0) * alpha) / 255);
