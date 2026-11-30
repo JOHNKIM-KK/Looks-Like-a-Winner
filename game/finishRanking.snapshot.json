@@ -3,1009 +3,1009 @@
     {
       "id": "sprinter",
       "rank": 1,
-      "finishTime": 40.645
-    },
-    {
-      "id": "filler-11-은빛갈기",
-      "rank": 2,
-      "finishTime": 41.723
-    },
-    {
-      "id": "filler-8-빠른발",
-      "rank": 3,
-      "finishTime": 42.038
+      "finishTime": 40.687
     },
     {
       "id": "filler-9-서리갈기",
-      "rank": 4,
-      "finishTime": 42.247
+      "rank": 2,
+      "finishTime": 41.616
     },
     {
-      "id": "crack",
-      "rank": 5,
-      "finishTime": 42.317
+      "id": "filler-11-은빛갈기",
+      "rank": 3,
+      "finishTime": 41.915
+    },
+    {
+      "id": "filler-8-빠른발",
+      "rank": 4,
+      "finishTime": 42.226
     },
     {
       "id": "shot",
+      "rank": 5,
+      "finishTime": 42.295
+    },
+    {
+      "id": "crack",
       "rank": 6,
-      "finishTime": 42.636
-    },
-    {
-      "id": "corner",
-      "rank": 7,
-      "finishTime": 42.772
-    },
-    {
-      "id": "crown",
-      "rank": 8,
-      "finishTime": 43.11
+      "finishTime": 42.511
     },
     {
       "id": "luck",
-      "rank": 9,
-      "finishTime": 43.446
-    },
-    {
-      "id": "stamina",
-      "rank": 10,
-      "finishTime": 43.715
+      "rank": 7,
+      "finishTime": 42.609
     },
     {
       "id": "glare",
-      "rank": 11,
-      "finishTime": 43.992
+      "rank": 8,
+      "finishTime": 42.757
+    },
+    {
+      "id": "crown",
+      "rank": 9,
+      "finishTime": 42.832
     },
     {
       "id": "filler-10-노을발",
+      "rank": 10,
+      "finishTime": 42.921
+    },
+    {
+      "id": "corner",
+      "rank": 11,
+      "finishTime": 43.068
+    },
+    {
+      "id": "stamina",
       "rank": 12,
-      "finishTime": 44.802
+      "finishTime": 43.217
     }
   ],
   "2": [
     {
-      "id": "crown",
+      "id": "filler-9-청보리",
       "rank": 1,
-      "finishTime": 39.671
+      "finishTime": 39.626
     },
     {
       "id": "filler-10-구름길",
       "rank": 2,
-      "finishTime": 39.982
+      "finishTime": 40.168
     },
     {
-      "id": "filler-9-청보리",
+      "id": "glare",
       "rank": 3,
-      "finishTime": 40.271
+      "finishTime": 40.215
     },
     {
-      "id": "sprinter",
+      "id": "crown",
       "rank": 4,
-      "finishTime": 40.526
+      "finishTime": 40.246
     },
     {
       "id": "corner",
       "rank": 5,
-      "finishTime": 41.018
+      "finishTime": 40.879
     },
     {
-      "id": "glare",
+      "id": "sprinter",
       "rank": 6,
-      "finishTime": 41.248
+      "finishTime": 41.137
     },
     {
       "id": "crack",
       "rank": 7,
-      "finishTime": 41.306
-    },
-    {
-      "id": "filler-8-발구름",
-      "rank": 8,
-      "finishTime": 42.637
+      "finishTime": 41.385
     },
     {
       "id": "stamina",
-      "rank": 9,
-      "finishTime": 42.884
+      "rank": 8,
+      "finishTime": 41.959
     },
     {
       "id": "shot",
+      "rank": 9,
+      "finishTime": 42.413
+    },
+    {
+      "id": "filler-8-발구름",
       "rank": 10,
-      "finishTime": 42.934
+      "finishTime": 42.852
     },
     {
       "id": "filler-11-푸른들",
       "rank": 11,
-      "finishTime": 43.911
+      "finishTime": 43.368
     },
     {
       "id": "luck",
       "rank": 12,
-      "finishTime": 45.984
+      "finishTime": 44.491
     }
   ],
   "3": [
     {
       "id": "stamina",
       "rank": 1,
-      "finishTime": 39.425
+      "finishTime": 39.803
     },
     {
       "id": "filler-11-아침이슬",
       "rank": 2,
-      "finishTime": 39.756
+      "finishTime": 39.86
     },
     {
       "id": "shot",
       "rank": 3,
-      "finishTime": 40.972
+      "finishTime": 40.368
     },
     {
       "id": "crown",
       "rank": 4,
-      "finishTime": 41.468
-    },
-    {
-      "id": "filler-9-노을발",
-      "rank": 5,
-      "finishTime": 41.726
+      "finishTime": 41.541
     },
     {
       "id": "filler-10-단풍길",
-      "rank": 6,
-      "finishTime": 42.219
+      "rank": 5,
+      "finishTime": 41.844
     },
     {
-      "id": "sprinter",
-      "rank": 7,
-      "finishTime": 42.765
+      "id": "filler-9-노을발",
+      "rank": 6,
+      "finishTime": 42.129
     },
     {
       "id": "luck",
-      "rank": 8,
-      "finishTime": 42.81
-    },
-    {
-      "id": "crack",
-      "rank": 9,
-      "finishTime": 43.451
-    },
-    {
-      "id": "corner",
-      "rank": 10,
-      "finishTime": 43.565
-    },
-    {
-      "id": "filler-8-청보리",
-      "rank": 11,
-      "finishTime": 43.844
+      "rank": 7,
+      "finishTime": 42.387
     },
     {
       "id": "glare",
+      "rank": 8,
+      "finishTime": 42.551
+    },
+    {
+      "id": "corner",
+      "rank": 9,
+      "finishTime": 42.557
+    },
+    {
+      "id": "sprinter",
+      "rank": 10,
+      "finishTime": 42.682
+    },
+    {
+      "id": "crack",
+      "rank": 11,
+      "finishTime": 42.952
+    },
+    {
+      "id": "filler-8-청보리",
       "rank": 12,
-      "finishTime": 44.23
+      "finishTime": 43.222
     }
   ],
   "4": [
     {
       "id": "filler-10-구름길",
       "rank": 1,
-      "finishTime": 39.03
+      "finishTime": 39.495
     },
     {
       "id": "corner",
       "rank": 2,
-      "finishTime": 40
-    },
-    {
-      "id": "filler-11-아침이슬",
-      "rank": 3,
-      "finishTime": 40.68
-    },
-    {
-      "id": "crown",
-      "rank": 4,
-      "finishTime": 40.904
+      "finishTime": 39.587
     },
     {
       "id": "shot",
-      "rank": 5,
-      "finishTime": 40.914
+      "rank": 3,
+      "finishTime": 40.426
     },
     {
       "id": "crack",
+      "rank": 4,
+      "finishTime": 40.786
+    },
+    {
+      "id": "filler-11-아침이슬",
+      "rank": 5,
+      "finishTime": 40.916
+    },
+    {
+      "id": "crown",
       "rank": 6,
-      "finishTime": 41.165
+      "finishTime": 41.136
     },
     {
       "id": "sprinter",
       "rank": 7,
-      "finishTime": 41.173
-    },
-    {
-      "id": "luck",
-      "rank": 8,
-      "finishTime": 43.211
+      "finishTime": 41.285
     },
     {
       "id": "filler-8-솔바람",
-      "rank": 9,
-      "finishTime": 43.486
+      "rank": 8,
+      "finishTime": 41.638
     },
     {
       "id": "filler-9-빠른발",
+      "rank": 9,
+      "finishTime": 42.384
+    },
+    {
+      "id": "luck",
       "rank": 10,
-      "finishTime": 43.641
+      "finishTime": 43.072
     },
     {
       "id": "stamina",
       "rank": 11,
-      "finishTime": 43.872
+      "finishTime": 43.214
     },
     {
       "id": "glare",
       "rank": 12,
-      "finishTime": 43.997
+      "finishTime": 43.531
     }
   ],
   "5": [
     {
       "id": "crack",
       "rank": 1,
-      "finishTime": 39.108
+      "finishTime": 38.8
     },
     {
       "id": "luck",
       "rank": 2,
-      "finishTime": 39.586
-    },
-    {
-      "id": "corner",
-      "rank": 3,
-      "finishTime": 39.916
-    },
-    {
-      "id": "filler-11-서리갈기",
-      "rank": 4,
-      "finishTime": 40.281
-    },
-    {
-      "id": "glare",
-      "rank": 5,
-      "finishTime": 40.481
-    },
-    {
-      "id": "filler-8-은빛갈기",
-      "rank": 6,
-      "finishTime": 40.592
+      "finishTime": 40.094
     },
     {
       "id": "sprinter",
+      "rank": 3,
+      "finishTime": 40.619
+    },
+    {
+      "id": "glare",
+      "rank": 4,
+      "finishTime": 40.63
+    },
+    {
+      "id": "corner",
+      "rank": 5,
+      "finishTime": 40.83
+    },
+    {
+      "id": "filler-11-서리갈기",
+      "rank": 6,
+      "finishTime": 41.098
+    },
+    {
+      "id": "filler-8-은빛갈기",
       "rank": 7,
-      "finishTime": 41.16
+      "finishTime": 41.099
     },
     {
       "id": "shot",
       "rank": 8,
-      "finishTime": 42.203
-    },
-    {
-      "id": "filler-10-검은발",
-      "rank": 9,
-      "finishTime": 43.642
+      "finishTime": 41.861
     },
     {
       "id": "stamina",
-      "rank": 10,
-      "finishTime": 43.921
+      "rank": 9,
+      "finishTime": 42.11
     },
     {
       "id": "crown",
+      "rank": 10,
+      "finishTime": 43.068
+    },
+    {
+      "id": "filler-10-검은발",
       "rank": 11,
-      "finishTime": 44.004
+      "finishTime": 43.275
     },
     {
       "id": "filler-9-먹구름",
       "rank": 12,
-      "finishTime": 44.869
+      "finishTime": 43.463
     }
   ],
   "6": [
     {
-      "id": "stamina",
-      "rank": 1,
-      "finishTime": 38.293
-    },
-    {
-      "id": "sprinter",
-      "rank": 2,
-      "finishTime": 39.631
-    },
-    {
       "id": "glare",
-      "rank": 3,
-      "finishTime": 39.841
+      "rank": 1,
+      "finishTime": 38.712
+    },
+    {
+      "id": "stamina",
+      "rank": 2,
+      "finishTime": 38.906
     },
     {
       "id": "crown",
-      "rank": 4,
-      "finishTime": 39.978
+      "rank": 3,
+      "finishTime": 39.694
     },
     {
-      "id": "filler-11-아침이슬",
+      "id": "sprinter",
+      "rank": 4,
+      "finishTime": 40.057
+    },
+    {
+      "id": "filler-10-들판",
       "rank": 5,
-      "finishTime": 41.138
+      "finishTime": 40.184
     },
     {
       "id": "filler-8-달림이",
       "rank": 6,
-      "finishTime": 41.459
-    },
-    {
-      "id": "shot",
-      "rank": 7,
-      "finishTime": 41.485
-    },
-    {
-      "id": "filler-9-바람질주",
-      "rank": 8,
-      "finishTime": 41.58
-    },
-    {
-      "id": "filler-10-들판",
-      "rank": 9,
-      "finishTime": 41.678
+      "finishTime": 40.747
     },
     {
       "id": "luck",
-      "rank": 10,
-      "finishTime": 41.813
+      "rank": 7,
+      "finishTime": 40.917
     },
     {
-      "id": "crack",
-      "rank": 11,
-      "finishTime": 44.773
+      "id": "shot",
+      "rank": 8,
+      "finishTime": 40.919
+    },
+    {
+      "id": "filler-11-아침이슬",
+      "rank": 9,
+      "finishTime": 41.339
+    },
+    {
+      "id": "filler-9-바람질주",
+      "rank": 10,
+      "finishTime": 41.343
     },
     {
       "id": "corner",
+      "rank": 11,
+      "finishTime": 43.123
+    },
+    {
+      "id": "crack",
       "rank": 12,
-      "finishTime": 44.954
+      "finishTime": 43.725
     }
   ],
   "7": [
     {
       "id": "stamina",
       "rank": 1,
-      "finishTime": 39.157
+      "finishTime": 39.495
     },
     {
       "id": "shot",
       "rank": 2,
-      "finishTime": 39.431
+      "finishTime": 39.801
     },
     {
       "id": "glare",
       "rank": 3,
-      "finishTime": 39.909
+      "finishTime": 40.351
     },
     {
       "id": "crown",
       "rank": 4,
-      "finishTime": 40.602
-    },
-    {
-      "id": "sprinter",
-      "rank": 5,
-      "finishTime": 41
+      "finishTime": 41.052
     },
     {
       "id": "filler-11-서리갈기",
-      "rank": 6,
-      "finishTime": 41.605
+      "rank": 5,
+      "finishTime": 41.475
     },
     {
       "id": "corner",
+      "rank": 6,
+      "finishTime": 41.619
+    },
+    {
+      "id": "sprinter",
       "rank": 7,
-      "finishTime": 41.642
+      "finishTime": 41.94
     },
     {
       "id": "luck",
       "rank": 8,
-      "finishTime": 42.198
-    },
-    {
-      "id": "filler-10-은빛갈기",
-      "rank": 9,
-      "finishTime": 43.149
+      "finishTime": 42.041
     },
     {
       "id": "filler-9-청보리",
+      "rank": 9,
+      "finishTime": 42.244
+    },
+    {
+      "id": "filler-10-은빛갈기",
       "rank": 10,
-      "finishTime": 43.556
+      "finishTime": 42.245
     },
     {
       "id": "crack",
       "rank": 11,
-      "finishTime": 44.174
+      "finishTime": 42.866
     },
     {
       "id": "filler-8-발구름",
       "rank": 12,
-      "finishTime": 45.043
+      "finishTime": 44.191
     }
   ],
   "8": [
     {
-      "id": "filler-10-바람질주",
+      "id": "sprinter",
       "rank": 1,
-      "finishTime": 39.957
+      "finishTime": 40.168
     },
     {
-      "id": "sprinter",
+      "id": "filler-10-바람질주",
       "rank": 2,
-      "finishTime": 40.055
+      "finishTime": 40.304
     },
     {
       "id": "stamina",
       "rank": 3,
-      "finishTime": 40.336
+      "finishTime": 40.417
     },
     {
       "id": "filler-8-먹구름",
       "rank": 4,
-      "finishTime": 40.337
+      "finishTime": 40.728
     },
     {
-      "id": "filler-11-밤별",
+      "id": "crown",
       "rank": 5,
-      "finishTime": 41.393
+      "finishTime": 41.172
     },
     {
       "id": "luck",
       "rank": 6,
-      "finishTime": 41.476
+      "finishTime": 41.482
+    },
+    {
+      "id": "filler-11-밤별",
+      "rank": 7,
+      "finishTime": 41.5
     },
     {
       "id": "glare",
-      "rank": 7,
-      "finishTime": 41.73
-    },
-    {
-      "id": "crown",
       "rank": 8,
-      "finishTime": 42.062
+      "finishTime": 41.786
     },
     {
-      "id": "crack",
+      "id": "shot",
       "rank": 9,
-      "finishTime": 43.199
+      "finishTime": 41.853
     },
     {
       "id": "corner",
       "rank": 10,
-      "finishTime": 43.711
+      "finishTime": 42.714
     },
     {
-      "id": "shot",
+      "id": "crack",
       "rank": 11,
-      "finishTime": 43.841
+      "finishTime": 42.997
     },
     {
       "id": "filler-9-발구름",
       "rank": 12,
-      "finishTime": 44.955
+      "finishTime": 43.007
     }
   ],
   "9": [
     {
       "id": "shot",
       "rank": 1,
-      "finishTime": 40.289
-    },
-    {
-      "id": "corner",
-      "rank": 2,
-      "finishTime": 41.137
+      "finishTime": 40.779
     },
     {
       "id": "filler-8-바다내음",
+      "rank": 2,
+      "finishTime": 41.224
+    },
+    {
+      "id": "corner",
       "rank": 3,
-      "finishTime": 41.483
+      "finishTime": 41.52
     },
     {
       "id": "crack",
       "rank": 4,
-      "finishTime": 42.424
+      "finishTime": 42.127
     },
     {
       "id": "filler-10-은빛갈기",
       "rank": 5,
-      "finishTime": 42.735
+      "finishTime": 42.452
     },
     {
-      "id": "filler-11-서리갈기",
+      "id": "filler-9-먹구름",
       "rank": 6,
-      "finishTime": 43.419
+      "finishTime": 42.539
     },
     {
       "id": "sprinter",
       "rank": 7,
-      "finishTime": 43.446
+      "finishTime": 43.029
     },
     {
-      "id": "filler-9-먹구름",
+      "id": "filler-11-서리갈기",
       "rank": 8,
-      "finishTime": 43.653
+      "finishTime": 43.262
     },
     {
       "id": "luck",
       "rank": 9,
-      "finishTime": 43.883
-    },
-    {
-      "id": "crown",
-      "rank": 10,
-      "finishTime": 44.286
+      "finishTime": 43.317
     },
     {
       "id": "stamina",
-      "rank": 11,
-      "finishTime": 45.207
+      "rank": 10,
+      "finishTime": 43.845
     },
     {
       "id": "glare",
+      "rank": 11,
+      "finishTime": 43.872
+    },
+    {
+      "id": "crown",
       "rank": 12,
-      "finishTime": 46.289
+      "finishTime": 43.92
     }
   ],
   "10": [
     {
-      "id": "corner",
+      "id": "filler-8-하얀갈기",
       "rank": 1,
-      "finishTime": 40.025
-    },
-    {
-      "id": "stamina",
-      "rank": 2,
-      "finishTime": 40.204
+      "finishTime": 40.333
     },
     {
       "id": "crown",
-      "rank": 3,
-      "finishTime": 41.009
+      "rank": 2,
+      "finishTime": 40.721
     },
     {
       "id": "crack",
+      "rank": 3,
+      "finishTime": 40.796
+    },
+    {
+      "id": "stamina",
       "rank": 4,
-      "finishTime": 41.299
+      "finishTime": 40.875
     },
     {
-      "id": "filler-9-솔바람",
+      "id": "corner",
       "rank": 5,
-      "finishTime": 41.665
-    },
-    {
-      "id": "sprinter",
-      "rank": 6,
-      "finishTime": 41.91
-    },
-    {
-      "id": "glare",
-      "rank": 7,
-      "finishTime": 42.157
-    },
-    {
-      "id": "shot",
-      "rank": 8,
-      "finishTime": 42.455
+      "finishTime": 41.143
     },
     {
       "id": "filler-11-단풍길",
-      "rank": 9,
-      "finishTime": 42.616
+      "rank": 6,
+      "finishTime": 41.622
     },
     {
-      "id": "filler-8-하얀갈기",
-      "rank": 10,
-      "finishTime": 42.746
+      "id": "filler-9-솔바람",
+      "rank": 7,
+      "finishTime": 41.957
     },
     {
       "id": "luck",
+      "rank": 8,
+      "finishTime": 41.991
+    },
+    {
+      "id": "glare",
+      "rank": 9,
+      "finishTime": 42.084
+    },
+    {
+      "id": "shot",
+      "rank": 10,
+      "finishTime": 42.125
+    },
+    {
+      "id": "sprinter",
       "rank": 11,
-      "finishTime": 43.233
+      "finishTime": 42.311
     },
     {
       "id": "filler-10-아침이슬",
       "rank": 12,
-      "finishTime": 44.307
+      "finishTime": 43.04
     }
   ],
   "11": [
     {
       "id": "filler-11-푸른들",
       "rank": 1,
-      "finishTime": 38.945
+      "finishTime": 39.348
     },
     {
       "id": "crack",
       "rank": 2,
-      "finishTime": 39.386
-    },
-    {
-      "id": "stamina",
-      "rank": 3,
-      "finishTime": 39.968
+      "finishTime": 39.793
     },
     {
       "id": "glare",
-      "rank": 4,
-      "finishTime": 40.452
+      "rank": 3,
+      "finishTime": 40.255
     },
     {
-      "id": "corner",
+      "id": "stamina",
+      "rank": 4,
+      "finishTime": 40.428
+    },
+    {
+      "id": "filler-10-강물",
       "rank": 5,
-      "finishTime": 40.664
+      "finishTime": 40.717
     },
     {
       "id": "shot",
       "rank": 6,
-      "finishTime": 40.942
+      "finishTime": 40.967
     },
     {
-      "id": "filler-10-강물",
+      "id": "corner",
       "rank": 7,
-      "finishTime": 41.219
+      "finishTime": 41.036
     },
     {
       "id": "crown",
       "rank": 8,
-      "finishTime": 41.718
+      "finishTime": 41.767
     },
     {
       "id": "filler-8-발구름",
       "rank": 9,
-      "finishTime": 42.043
+      "finishTime": 41.843
     },
     {
       "id": "sprinter",
       "rank": 10,
-      "finishTime": 42.47
-    },
-    {
-      "id": "filler-9-바다내음",
-      "rank": 11,
-      "finishTime": 43.382
+      "finishTime": 42.096
     },
     {
       "id": "luck",
+      "rank": 11,
+      "finishTime": 42.261
+    },
+    {
+      "id": "filler-9-바다내음",
       "rank": 12,
-      "finishTime": 44.005
+      "finishTime": 42.906
     }
   ],
   "12": [
     {
       "id": "sprinter",
       "rank": 1,
-      "finishTime": 39.374
-    },
-    {
-      "id": "stamina",
-      "rank": 2,
-      "finishTime": 39.426
+      "finishTime": 39.709
     },
     {
       "id": "filler-11-달림이",
-      "rank": 3,
-      "finishTime": 40.045
+      "rank": 2,
+      "finishTime": 40.446
     },
     {
       "id": "luck",
+      "rank": 3,
+      "finishTime": 40.839
+    },
+    {
+      "id": "stamina",
       "rank": 4,
-      "finishTime": 40.448
+      "finishTime": 41.035
     },
     {
       "id": "shot",
       "rank": 5,
-      "finishTime": 40.723
+      "finishTime": 41.129
     },
     {
       "id": "crown",
       "rank": 6,
-      "finishTime": 41.895
+      "finishTime": 41.626
     },
     {
       "id": "filler-9-들판",
       "rank": 7,
-      "finishTime": 42.257
+      "finishTime": 41.979
     },
     {
       "id": "crack",
       "rank": 8,
-      "finishTime": 43.008
+      "finishTime": 42.706
     },
     {
       "id": "glare",
       "rank": 9,
-      "finishTime": 44.028
+      "finishTime": 43.467
     },
     {
       "id": "corner",
       "rank": 10,
-      "finishTime": 44.527
+      "finishTime": 43.669
     },
     {
       "id": "filler-8-번개발",
       "rank": 11,
-      "finishTime": 45.492
+      "finishTime": 43.731
     },
     {
       "id": "filler-10-아침이슬",
       "rank": 12,
-      "finishTime": 45.932
+      "finishTime": 44.026
     }
   ],
   "13": [
     {
       "id": "sprinter",
       "rank": 1,
-      "finishTime": 37.783
+      "finishTime": 38.428
     },
     {
       "id": "glare",
       "rank": 2,
-      "finishTime": 38.242
+      "finishTime": 38.637
     },
     {
       "id": "crown",
       "rank": 3,
-      "finishTime": 39.593
+      "finishTime": 39.977
+    },
+    {
+      "id": "corner",
+      "rank": 4,
+      "finishTime": 40.413
     },
     {
       "id": "stamina",
-      "rank": 4,
+      "rank": 5,
       "finishTime": 40.495
     },
     {
       "id": "luck",
-      "rank": 5,
-      "finishTime": 40.793
-    },
-    {
-      "id": "filler-10-단풍길",
       "rank": 6,
-      "finishTime": 41.991
+      "finishTime": 40.754
     },
     {
       "id": "filler-8-아침이슬",
       "rank": 7,
-      "finishTime": 42.085
+      "finishTime": 41.761
     },
     {
-      "id": "corner",
+      "id": "filler-10-단풍길",
       "rank": 8,
-      "finishTime": 42.343
+      "finishTime": 41.809
     },
     {
       "id": "filler-11-빠른발",
       "rank": 9,
-      "finishTime": 42.516
+      "finishTime": 42.036
     },
     {
       "id": "filler-9-솔바람",
       "rank": 10,
-      "finishTime": 42.627
+      "finishTime": 42.303
     },
     {
       "id": "crack",
       "rank": 11,
-      "finishTime": 43.62
+      "finishTime": 42.578
     },
     {
       "id": "shot",
       "rank": 12,
-      "finishTime": 44.221
+      "finishTime": 42.806
     }
   ],
   "14": [
     {
       "id": "filler-10-검은발",
       "rank": 1,
-      "finishTime": 38.96
-    },
-    {
-      "id": "filler-11-아침이슬",
-      "rank": 2,
-      "finishTime": 40.14
-    },
-    {
-      "id": "stamina",
-      "rank": 3,
-      "finishTime": 40.976
+      "finishTime": 39.521
     },
     {
       "id": "filler-9-밤별",
-      "rank": 4,
-      "finishTime": 41.103
+      "rank": 2,
+      "finishTime": 40.313
     },
     {
-      "id": "filler-8-먹구름",
-      "rank": 5,
-      "finishTime": 41.419
+      "id": "filler-11-아침이슬",
+      "rank": 3,
+      "finishTime": 40.434
+    },
+    {
+      "id": "stamina",
+      "rank": 4,
+      "finishTime": 41.356
     },
     {
       "id": "crack",
+      "rank": 5,
+      "finishTime": 41.576
+    },
+    {
+      "id": "filler-8-먹구름",
       "rank": 6,
-      "finishTime": 41.706
+      "finishTime": 41.799
     },
     {
       "id": "luck",
       "rank": 7,
-      "finishTime": 42.199
+      "finishTime": 41.854
+    },
+    {
+      "id": "glare",
+      "rank": 8,
+      "finishTime": 42.141
     },
     {
       "id": "corner",
-      "rank": 8,
-      "finishTime": 42.912
-    },
-    {
-      "id": "shot",
       "rank": 9,
-      "finishTime": 43.278
+      "finishTime": 42.504
     },
     {
       "id": "crown",
       "rank": 10,
-      "finishTime": 43.554
+      "finishTime": 42.795
     },
     {
-      "id": "glare",
+      "id": "shot",
       "rank": 11,
-      "finishTime": 43.556
+      "finishTime": 43.032
     },
     {
       "id": "sprinter",
       "rank": 12,
-      "finishTime": 44.31
+      "finishTime": 43.296
     }
   ],
   "15": [
     {
       "id": "stamina",
       "rank": 1,
-      "finishTime": 39.5
+      "finishTime": 39.63
     },
     {
       "id": "filler-11-은빛갈기",
       "rank": 2,
-      "finishTime": 39.844
+      "finishTime": 39.95
     },
     {
       "id": "glare",
       "rank": 3,
-      "finishTime": 40.125
+      "finishTime": 40.237
     },
     {
       "id": "shot",
       "rank": 4,
-      "finishTime": 40.399
+      "finishTime": 40.409
     },
     {
       "id": "filler-9-푸른들",
       "rank": 5,
-      "finishTime": 40.745
+      "finishTime": 40.845
     },
     {
       "id": "crack",
       "rank": 6,
-      "finishTime": 41.327
+      "finishTime": 41.337
     },
     {
       "id": "crown",
       "rank": 7,
-      "finishTime": 42.251
-    },
-    {
-      "id": "filler-8-들판",
-      "rank": 8,
-      "finishTime": 42.86
+      "finishTime": 41.985
     },
     {
       "id": "luck",
+      "rank": 8,
+      "finishTime": 42.21
+    },
+    {
+      "id": "filler-8-들판",
       "rank": 9,
-      "finishTime": 42.933
+      "finishTime": 42.428
     },
     {
       "id": "corner",
       "rank": 10,
-      "finishTime": 45.205
+      "finishTime": 43.176
     },
     {
       "id": "sprinter",
       "rank": 11,
-      "finishTime": 45.439
+      "finishTime": 43.773
     },
     {
       "id": "filler-10-밤별",
       "rank": 12,
-      "finishTime": 46.321
+      "finishTime": 44.636
     }
   ],
   "16": [
     {
       "id": "luck",
       "rank": 1,
-      "finishTime": 38.792
+      "finishTime": 39.575
     },
     {
       "id": "filler-8-벼락호",
       "rank": 2,
-      "finishTime": 39.395
-    },
-    {
-      "id": "sprinter",
-      "rank": 3,
-      "finishTime": 40.503
+      "finishTime": 39.753
     },
     {
       "id": "filler-10-들판",
+      "rank": 3,
+      "finishTime": 40.996
+    },
+    {
+      "id": "sprinter",
       "rank": 4,
-      "finishTime": 41.138
+      "finishTime": 41.235
     },
     {
       "id": "glare",
       "rank": 5,
-      "finishTime": 41.773
+      "finishTime": 41.44
     },
     {
       "id": "filler-11-먹구름",
       "rank": 6,
-      "finishTime": 42.213
+      "finishTime": 42.087
     },
     {
       "id": "corner",
       "rank": 7,
-      "finishTime": 42.65
+      "finishTime": 42.211
     },
     {
       "id": "filler-9-바람질주",
       "rank": 8,
-      "finishTime": 43.169
+      "finishTime": 42.806
     },
     {
       "id": "shot",
       "rank": 9,
-      "finishTime": 43.78
-    },
-    {
-      "id": "crown",
-      "rank": 10,
-      "finishTime": 44.195
+      "finishTime": 43.062
     },
     {
       "id": "stamina",
+      "rank": 10,
+      "finishTime": 43.128
+    },
+    {
+      "id": "crown",
       "rank": 11,
-      "finishTime": 44.69
+      "finishTime": 43.431
     },
     {
       "id": "crack",
       "rank": 12,
-      "finishTime": 46.124
+      "finishTime": 44.511
     }
   ],
   "17": [
     {
       "id": "filler-8-아침이슬",
       "rank": 1,
-      "finishTime": 39.143
+      "finishTime": 39.367
     },
     {
       "id": "luck",
       "rank": 2,
-      "finishTime": 39.4
+      "finishTime": 39.735
     },
     {
       "id": "stamina",
       "rank": 3,
-      "finishTime": 40.484
+      "finishTime": 40.549
     },
     {
       "id": "glare",
@@ -1013,230 +1013,230 @@
       "finishTime": 40.583
     },
     {
-      "id": "shot",
+      "id": "filler-11-발구름",
       "rank": 5,
-      "finishTime": 41.246
+      "finishTime": 40.657
     },
     {
-      "id": "filler-11-발구름",
+      "id": "shot",
       "rank": 6,
-      "finishTime": 41.693
+      "finishTime": 41.464
     },
     {
       "id": "corner",
       "rank": 7,
-      "finishTime": 42.002
+      "finishTime": 41.744
     },
     {
       "id": "crack",
       "rank": 8,
-      "finishTime": 43.108
-    },
-    {
-      "id": "crown",
-      "rank": 9,
-      "finishTime": 43.829
+      "finishTime": 42.333
     },
     {
       "id": "filler-10-밤별",
+      "rank": 9,
+      "finishTime": 42.831
+    },
+    {
+      "id": "crown",
       "rank": 10,
-      "finishTime": 43.953
+      "finishTime": 42.968
     },
     {
       "id": "filler-9-달림이",
       "rank": 11,
-      "finishTime": 44.853
+      "finishTime": 43.109
     },
     {
       "id": "sprinter",
       "rank": 12,
-      "finishTime": 46.461
+      "finishTime": 44.555
     }
   ],
   "18": [
     {
       "id": "glare",
       "rank": 1,
-      "finishTime": 39.281
-    },
-    {
-      "id": "stamina",
-      "rank": 2,
-      "finishTime": 39.521
+      "finishTime": 39.516
     },
     {
       "id": "luck",
+      "rank": 2,
+      "finishTime": 40.048
+    },
+    {
+      "id": "stamina",
       "rank": 3,
-      "finishTime": 39.826
-    },
-    {
-      "id": "filler-10-하얀갈기",
-      "rank": 4,
-      "finishTime": 40.992
-    },
-    {
-      "id": "corner",
-      "rank": 5,
-      "finishTime": 41.382
+      "finishTime": 40.121
     },
     {
       "id": "sprinter",
+      "rank": 4,
+      "finishTime": 40.334
+    },
+    {
+      "id": "filler-10-하얀갈기",
+      "rank": 5,
+      "finishTime": 41.042
+    },
+    {
+      "id": "crack",
       "rank": 6,
-      "finishTime": 41.592
+      "finishTime": 41.34
     },
     {
       "id": "filler-11-산들바람",
       "rank": 7,
-      "finishTime": 41.735
+      "finishTime": 41.538
     },
     {
-      "id": "crack",
+      "id": "corner",
       "rank": 8,
-      "finishTime": 42.188
-    },
-    {
-      "id": "filler-9-발구름",
-      "rank": 9,
-      "finishTime": 42.944
+      "finishTime": 41.674
     },
     {
       "id": "filler-8-밤별",
-      "rank": 10,
-      "finishTime": 43.124
+      "rank": 9,
+      "finishTime": 42.283
     },
     {
       "id": "crown",
-      "rank": 11,
-      "finishTime": 43.23
+      "rank": 10,
+      "finishTime": 42.331
     },
     {
       "id": "shot",
+      "rank": 11,
+      "finishTime": 42.583
+    },
+    {
+      "id": "filler-9-발구름",
       "rank": 12,
-      "finishTime": 43.435
+      "finishTime": 42.918
     }
   ],
   "19": [
     {
-      "id": "filler-9-산들바람",
+      "id": "filler-8-바람질주",
       "rank": 1,
-      "finishTime": 39.373
+      "finishTime": 40.334
     },
     {
-      "id": "filler-8-바람질주",
+      "id": "filler-9-산들바람",
       "rank": 2,
-      "finishTime": 41.657
+      "finishTime": 40.601
     },
     {
       "id": "filler-11-달림이",
       "rank": 3,
-      "finishTime": 41.788
+      "finishTime": 41.184
     },
     {
       "id": "corner",
       "rank": 4,
-      "finishTime": 41.951
-    },
-    {
-      "id": "glare",
-      "rank": 5,
-      "finishTime": 41.963
+      "finishTime": 41.465
     },
     {
       "id": "filler-10-들판",
-      "rank": 6,
-      "finishTime": 42.246
+      "rank": 5,
+      "finishTime": 41.701
     },
     {
-      "id": "crown",
-      "rank": 7,
-      "finishTime": 42.258
+      "id": "glare",
+      "rank": 6,
+      "finishTime": 41.825
     },
     {
       "id": "stamina",
+      "rank": 7,
+      "finishTime": 41.884
+    },
+    {
+      "id": "crown",
       "rank": 8,
-      "finishTime": 42.311
+      "finishTime": 42.019
     },
     {
       "id": "crack",
       "rank": 9,
-      "finishTime": 43.329
+      "finishTime": 42.898
     },
     {
       "id": "sprinter",
       "rank": 10,
-      "finishTime": 43.818
-    },
-    {
-      "id": "shot",
-      "rank": 11,
-      "finishTime": 44.407
+      "finishTime": 43.271
     },
     {
       "id": "luck",
+      "rank": 11,
+      "finishTime": 43.35
+    },
+    {
+      "id": "shot",
       "rank": 12,
-      "finishTime": 45.531
+      "finishTime": 43.552
     }
   ],
   "20": [
     {
       "id": "crack",
       "rank": 1,
-      "finishTime": 38.862
-    },
-    {
-      "id": "filler-9-청보리",
-      "rank": 2,
-      "finishTime": 39.559
+      "finishTime": 39.146
     },
     {
       "id": "shot",
+      "rank": 2,
+      "finishTime": 39.158
+    },
+    {
+      "id": "filler-9-청보리",
       "rank": 3,
-      "finishTime": 39.575
+      "finishTime": 40.019
     },
     {
       "id": "filler-11-은빛갈기",
       "rank": 4,
-      "finishTime": 40.831
+      "finishTime": 41.13
     },
     {
       "id": "sprinter",
       "rank": 5,
-      "finishTime": 40.974
-    },
-    {
-      "id": "glare",
-      "rank": 6,
-      "finishTime": 41.813
+      "finishTime": 41.307
     },
     {
       "id": "corner",
+      "rank": 6,
+      "finishTime": 41.322
+    },
+    {
+      "id": "glare",
       "rank": 7,
-      "finishTime": 42.133
-    },
-    {
-      "id": "filler-8-번개발",
-      "rank": 8,
-      "finishTime": 42.268
-    },
-    {
-      "id": "luck",
-      "rank": 9,
-      "finishTime": 42.524
+      "finishTime": 41.361
     },
     {
       "id": "crown",
+      "rank": 8,
+      "finishTime": 41.632
+    },
+    {
+      "id": "filler-8-번개발",
+      "rank": 9,
+      "finishTime": 41.747
+    },
+    {
+      "id": "luck",
       "rank": 10,
-      "finishTime": 42.529
+      "finishTime": 41.897
     },
     {
       "id": "stamina",
       "rank": 11,
-      "finishTime": 42.807
+      "finishTime": 42.025
     },
     {
       "id": "filler-10-단풍길",
       "rank": 12,
-      "finishTime": 43.65
+      "finishTime": 42.761
     }
   ]
 }

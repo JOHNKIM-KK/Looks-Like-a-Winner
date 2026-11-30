@@ -44,6 +44,10 @@ export const LATERAL_ACCEL = 1.5;
 /** One length (1 마신). */
 export const HORSE_LENGTH_M = 2.4;
 export const BLOCK_AHEAD_LENGTHS = 1.5;
+/** A faster runner starts a pass this far behind a slower one, so it is out before it closes up. */
+export const PASS_AHEAD_LENGTHS = 4;
+/** A faster runner only drifts toward the rail past slower runners at least this far ahead. */
+export const HOLD_AHEAD_LENGTHS = 6;
 /** Two horses closer than this sideways share a path. Side-by-side horses never close below it. */
 export const LATERAL_OVERLAP = 1.0;
 /** SPEC §8-2 floor for any two horses alongside. */
@@ -111,9 +115,9 @@ export function stepLanes(field: LaneRunner[], dt: number, obstacles: readonly L
 }
 
 /** How far ahead `me` must react to `other`. A fixed body needs room for a lane change at speed. */
-function reach(me: LaneRunner, other: LaneRunner) {
-  const lengths = BLOCK_AHEAD_LENGTHS * HORSE_LENGTH_M;
-  return other.fixed ? Math.max(lengths, me.speed * OBSTACLE_LOOKAHEAD_S) : lengths;
+function reach(me: LaneRunner, other: LaneRunner, lengths = BLOCK_AHEAD_LENGTHS) {
+  const metres = lengths * HORSE_LENGTH_M;
+  return other.fixed ? Math.max(metres, me.speed * OBSTACLE_LOOKAHEAD_S) : metres;
 }
 
 function steer(me: LaneRunner, field: LaneRunner[], dt: number) {
@@ -125,7 +129,7 @@ function steer(me: LaneRunner, field: LaneRunner[], dt: number) {
   const outCap = dodging ? MAX_LATERAL_RATE : Math.min(MAX_LATERAL_RATE, rule.outRate, next.outRate);
   const inCap = dodging ? MAX_LATERAL_RATE : Math.min(MAX_LATERAL_RATE, rule.railPull, next.railPull);
 
-  const target = me.mode.kind === "pass" ? me.mode.target : RAIL_LANE;
+  const target = me.mode.kind === "pass" ? me.mode.target : settleLane(me, field);
   const gap = target - me.lane;
   const want = Math.sign(gap) * Math.min(gap > 0 ? outCap : inCap, stoppable(Math.abs(gap), dt));
 
@@ -154,30 +158,65 @@ function nextMode(me: LaneRunner, field: LaneRunner[], rule: LaneRule): LaneMode
     const rival = mode.rival;
     const gap = rival.meters - me.meters;
     const cleared = gap <= -HORSE_LENGTH_M;
-    const lost = gap > 2 * reach(me, rival) || (gap > 0 && me.speed <= rival.speed && !rival.fixed);
+    const lost = gap > 2 * reach(me, rival, PASS_AHEAD_LENGTHS) || (gap > 0 && me.speed <= rival.speed && !rival.fixed);
     const outward = mode.target > me.lane;
     if (rival.frozen || cleared || lost || (outward && rule.outRate === 0 && !rival.fixed)) return { kind: "settle" };
-    return mode;
+    const target = mode.target > rival.lane ? Math.min(OUTER_LANE, Math.max(mode.target, rival.lane + LATERAL_OVERLAP)) : Math.max(RAIL_LANE, Math.min(mode.target, rival.lane - LATERAL_OVERLAP));
+    return { kind: "pass", rival, target };
   }
-  const front = blocker(me, field);
+  const front = blocker(me, field, PASS_AHEAD_LENGTHS);
   if (!front || me.speed <= front.speed + EPS) return mode;
   const inside = front.lane - LATERAL_OVERLAP;
   if ((rule.railGap || front.fixed) && inside >= RAIL_LANE && sideRoom(me, field, -1) >= me.lane - inside - EPS) {
     return { kind: "pass", rival: front, target: inside };
   }
   const outside = front.lane + LATERAL_OVERLAP;
-  if ((rule.outRate > 0 || front.fixed) && outside <= OUTER_LANE && sideRoom(me, field, 1) >= outside - me.lane - EPS) {
-    return { kind: "pass", rival: front, target: outside };
+  const room = sideRoom(me, field, 1);
+  if ((rule.outRate > 0 || front.fixed) && outside <= OUTER_LANE && room >= outside - me.lane - EPS) {
+    const clear = clearLane(me, field, outside);
+    return { kind: "pass", rival: front, target: clear <= OUTER_LANE && room >= clear - me.lane - EPS ? clear : outside };
   }
   return mode;
 }
 
-/** Nearest horse ahead within 1.5 lengths sharing my path. */
-function blocker(me: LaneRunner, field: LaneRunner[]) {
+/** First lane from `from` outward with no slower runner ahead in it. */
+function clearLane(me: LaneRunner, field: LaneRunner[], from: number) {
+  let lane = from;
+  for (let moved = true; moved && lane <= OUTER_LANE; ) {
+    moved = false;
+    for (const other of field) {
+      if (!slowerAhead(me, other) || Math.abs(other.lane - lane) >= LATERAL_OVERLAP - EPS) continue;
+      lane = other.lane + LATERAL_OVERLAP;
+      moved = true;
+    }
+  }
+  return lane;
+}
+
+/**
+ * Lane I drift toward while settled: the rail, but held one lane outside any
+ * slower runner ahead on my inside, so I keep a clear run instead of tucking in behind it.
+ */
+function settleLane(me: LaneRunner, field: LaneRunner[]) {
+  let lane = RAIL_LANE;
+  for (const other of field) {
+    if (!slowerAhead(me, other) || other.lane >= me.lane + LATERAL_OVERLAP) continue;
+    lane = Math.max(lane, other.lane + LATERAL_OVERLAP);
+  }
+  return Math.min(me.lane, lane);
+}
+
+function slowerAhead(me: LaneRunner, other: LaneRunner) {
+  const ahead = other.meters - me.meters;
+  return other !== me && ahead > 0 && ahead <= reach(me, other, HOLD_AHEAD_LENGTHS) && other.speed < me.speed - EPS;
+}
+
+/** Nearest horse ahead within `lengths` sharing my path. */
+function blocker(me: LaneRunner, field: LaneRunner[], lengths = BLOCK_AHEAD_LENGTHS) {
   let best: LaneRunner | undefined;
   for (const other of field) {
     const ahead = other.meters - me.meters;
-    if (other === me || ahead <= 0 || ahead > reach(me, other)) continue;
+    if (other === me || ahead <= 0 || ahead > reach(me, other, lengths)) continue;
     if (Math.abs(other.lane - me.lane) >= LATERAL_OVERLAP) continue;
     if (!best || ahead < best.meters - me.meters) best = other;
   }

@@ -121,6 +121,18 @@ describe("blocking (SPEC §8-2)", () => {
     expect(widest).toBeGreaterThanOrEqual(2 - EPS);
     expect(boxed.meters).toBeGreaterThan(front.meters);
   });
+
+  test("a faster horse a lane off a slower rail runner holds its lane and goes past at full speed", () => {
+    const front = runner(100, 1, 6);
+    const faster = runner(100 - HORSE_LENGTH_M * 3, 2, 7);
+    let slowest = Number.POSITIVE_INFINITY;
+    for (let time = 0; time < 12; time += SAMPLE_STEP) {
+      run([front, faster], SAMPLE_STEP);
+      slowest = Math.min(slowest, faster.speed);
+    }
+    expect(slowest).toBe(7);
+    expect(faster.meters).toBeGreaterThan(front.meters + HORSE_LENGTH_M);
+  });
 });
 
 describe("spacing", () => {
