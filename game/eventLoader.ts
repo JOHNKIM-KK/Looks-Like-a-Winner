@@ -3,7 +3,6 @@ import {
   SPECS,
   eventKey,
   jsonKey,
-  maskKey,
   overlayKey,
   parseSheet,
   type EventSheet,
@@ -11,8 +10,9 @@ import {
   type EventSheets,
   type RawSheet,
 } from "./eventSheets";
-import { bakeOverlay } from "./horseCoat";
+import { loadSheet } from "./sheetLoader";
 import { addRowFrames } from "./spriteFrames";
+import { bakedFile } from "./textureFiles";
 
 function runLoader(scene: Phaser.Scene, queue: () => void): Promise<void> {
   return new Promise((resolve) => {
@@ -22,7 +22,7 @@ function runLoader(scene: Phaser.Scene, queue: () => void): Promise<void> {
   });
 }
 
-/** Loads the sheets, bakes lane overlays from their masks, and frees the masks. */
+/** Loads the sheets and their lane overlays, baked offline by scripts/compress-textures.mts. */
 export async function loadEventSheets(scene: Phaser.Scene, ids: readonly EventSheetId[]): Promise<EventSheets> {
   const sheets: EventSheets = {};
   if (ids.length === 0) return sheets;
@@ -37,26 +37,22 @@ export async function loadEventSheets(scene: Phaser.Scene, ids: readonly EventSh
   const loaded = Object.values(sheets);
   await runLoader(scene, () => {
     for (const sheet of loaded) {
-      const { dir, overlay } = SPECS[sheet.id];
+      const { dir } = SPECS[sheet.id];
       for (const set of ["straight", "corner"] as const) {
         for (const angle of sheet.sets[set]) {
-          scene.load.image(eventKey(sheet.id, set, angle.index), `${dir}/${angle.colorFile}`);
-          if (overlay && angle.maskFile) scene.load.image(maskKey(sheet.id, set, angle.index), `${dir}/${angle.maskFile}`);
+          loadSheet(scene.load, eventKey(sheet.id, set, angle.index), `${dir}/${angle.colorFile}`);
+          const lane = overlayKey(sheet.id, set, angle.index);
+          if (lane && angle.maskFile) loadSheet(scene.load, lane, `${dir}/${bakedFile(angle.colorFile, "lane")}`);
         }
       }
     }
   });
   for (const sheet of loaded) {
-    const paint = SPECS[sheet.id].overlay;
     for (const set of ["straight", "corner"] as const) {
       for (const angle of sheet.sets[set]) {
-        const color = eventKey(sheet.id, set, angle.index);
-        addRowFrames(scene.textures.get(color), sheet.frames, angle.frameW, angle.frameH);
+        addRowFrames(scene.textures.get(eventKey(sheet.id, set, angle.index)), sheet.frames, angle.frameW, angle.frameH);
         const lane = overlayKey(sheet.id, set, angle.index);
-        if (!paint || !lane) continue;
-        const mask = maskKey(sheet.id, set, angle.index);
-        bakeOverlay(scene, { key: lane, colorKey: color, maskKey: mask, frames: sheet.frames, frameW: angle.frameW, frameH: angle.frameH, paint });
-        scene.textures.remove(mask);
+        if (lane) addRowFrames(scene.textures.get(lane), sheet.frames, angle.frameW, angle.frameH);
       }
     }
   }
@@ -81,13 +77,13 @@ export function removeEventTextures(scene: Phaser.Scene, sheets: EventSheets) {
   }
 }
 
-/** GPU bytes the sheet holds: width x height x 4 of every texture it left behind. */
+/** GPU bytes the sheet holds: 1 per texel for a compressed texture (4x4 blocks of 16 bytes), 4 for RGBA. */
 export function eventTextureBytes(scene: Phaser.Scene, sheet: EventSheet) {
   let bytes = 0;
   for (const key of eventTextureKeys(sheet)) {
     if (!scene.textures.exists(key)) continue;
-    const image = scene.textures.get(key).getSourceImage() as { width: number; height: number };
-    bytes += image.width * image.height * 4;
+    const source = scene.textures.get(key).source[0];
+    if (source) bytes += source.width * source.height * (source.compressionAlgorithm ? 1 : 4);
   }
   return bytes;
 }

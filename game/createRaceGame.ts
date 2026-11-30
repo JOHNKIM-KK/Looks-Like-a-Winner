@@ -64,7 +64,7 @@ import {
 import { cameraConfig } from "@/game/cameraConfig";
 import { laneColorValue, laneNumberInk } from "@/game/laneColors";
 import { BACKDROP, HORSE_PX_PER_M, LOGICAL_PER_METER, horseSpriteScale } from "@/game/artScale";
-import { createHorseCoatLibrary, type HorseCoatLibrary } from "@/game/horseCoat";
+import { createHorseCoatLibrary, preloadHorseCoats, type HorseCoatLibrary } from "@/game/horseCoat";
 import {
   HORSE_ANGLES,
   cameraElevationDeg,
@@ -88,7 +88,7 @@ import {
   type MountedSlots,
   type SpriteSheetRef,
 } from "@/game/mountedPair";
-import { RIDE_ANGLES, ridePose } from "@/game/jockeyRide";
+import { ridePose } from "@/game/jockeyRide";
 import { paintGallop } from "@/game/spriteFrames";
 import { bodyAt, hitStops, stampWord, titanAt, FOOT_START_S, GRAB_CLOSE_S } from "@/game/fallenHorse";
 import { sheetsNeeded, type EventSheetId, type EventSheets } from "@/game/eventSheets";
@@ -302,7 +302,7 @@ declare global {
     __raceIncidents?: { number: number; time: number; cause: string; mode: string }[];
     /** Dev-only: the winner's finish time, so audio checks can find the cheer. */
     __raceWinnerAt?: number;
-    /** Dev-only: GPU bytes (w x h x 4) each event sheet added once loaded. */
+    /** Dev-only: GPU bytes each event sheet added once loaded (see `eventTextureBytes`). */
     __eventSheetBytes?: Partial<Record<EventSheetId, number>>;
     /** Dev-only: page position of the actor the incident is happening to, so captures can crop to it. */
     __raceEventFocus?: { x: number; y: number; bodyX: number; bodyY: number };
@@ -529,16 +529,7 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
       this.load.image("prop-distance", "/track/props/distance_post.webp");
       this.load.image("prop-finish", "/track/props/finish_post.webp");
       this.load.image("finish-checker", "/track/props/finish_line_checker.webp");
-      for (const set of ["straight", "corner", "wide"] as const) {
-        for (const angle of HORSE_ANGLES[set]) {
-          this.load.image(`horse-color-${set}-${angle.index}`, `/horses/${angle.colorFile}`);
-          this.load.image(`horse-mask-${set}-${angle.index}`, `/horses/${angle.maskFile}`);
-        }
-        for (const angle of RIDE_ANGLES[set]) {
-          this.load.image(`ride-color-${set}-${angle.index}`, `/jockey/${angle.colorFile}`);
-          this.load.image(`ride-mask-${set}-${angle.index}`, `/jockey/${angle.maskFile}`);
-        }
-      }
+      preloadHorseCoats(this.load);
       this.load.image("crack-plate", "/fx/screen-crack.jpg");
       preloadFootSheets(this);
       preloadGatePlates(this);
@@ -549,7 +540,6 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
       this.cameras.main.setBackgroundColor(BACKDROP);
       buildIncidentTextures(this);
       coats = createHorseCoatLibrary(this);
-      coats.bakeOverlays();
       world = createTrackRenderer(this);
       gatePlates = {
         drone: createGatePlate(this, "drone", occupiedStalls),
@@ -1220,10 +1210,9 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
         actor.rider.setAngle(wobble);
         actor.silks.setAngle(wobble);
         if (coats) {
-          const shadowKey = coats.shadowKey(picked.set, picked.index, frame, picked.flip);
-          const origin = coats.shadowOrigin(picked.set, picked.index);
-          if (this.textures.exists(shadowKey)) {
-            actor.shadow.setTexture(shadowKey).setOrigin(origin.x, origin.y).setScale(drawn).setFlipX(false);
+          const shadow = coats.shadow(picked.set, picked.index, frame, picked.flip);
+          if (this.textures.exists(shadow.key)) {
+            actor.shadow.setTexture(shadow.key, shadow.frame).setOrigin(shadow.originX, shadow.originY).setScale(drawn * shadow.scale).setFlipX(false);
             actor.shadow.setPosition(actor.container.x - 0.12 * LOGICAL_PER_METER * pose.scale, actor.container.y);
             actor.shadow.setVisible(!onFoot && !dismounted);
             actor.shadow.setDepth(80);
