@@ -12,11 +12,11 @@ PX = 96.9697
 
 ASSETS = {
     'bike': dict(clips={'ride': dict(n=6, fps=12, loop=True)}, out='public/vehicles', px_per_m=PX, canvas='480x420',
-                 sets={'straight': [0, 1, 2, 3, 4], 'corner': [0, 1, 2]}, mask='G = rider silks (shirt + helmet) -> lane color; everything else 0',
-                 note='motorcycle + helmeted rider, heading right; anchor = ground point under the bike centre; color sheet shades the silks in neutral grey like jockey/*'),
+                 sets={'straight': [0, 1, 2, 3, 4], 'corner': [0, 1, 2]}, mask='G = jockey silks (jersey with long sleeves + peaked cap) and the bike tank and side covers -> lane color; everything else 0',
+                 note='motorcycle ridden by the jockey, heading right; anchor = ground point under the bike centre; color sheet shades the silks and tank in neutral grey like jockey/*; wheels are motion blurred'),
     'titan': dict(clips={'run': dict(n=8, fps=12, loop=True), 'grab': dict(n=10, fps=10, loop=False)}, out='public/titan', px_per_m=PX / 4, canvas='760x800',
-                  sets={'straight': [1, 2, 3], 'corner': [1]}, mask=None,
-                  note='original giant; sheets are rendered at px_per_m/4 - draw them at 4x scale (scale_up)'),
+                  sets={'giant': [0, 1, 2, 3, 4, 5]}, set_names={'giant': 'straight'}, mask=None,
+                  note='original giant; sheets are rendered at px_per_m/4 - draw them at 4x scale (scale_up). One set of six yaws (-75..75, elevation 24) serves every view: pick the nearest yaw'),
 }
 
 def run(cmd):
@@ -57,7 +57,7 @@ def main():
                         info[key] = [[round(pt[key][0] - ox, 1), round(pt[key][1] - oy, 1)] for pt in m['points']]
                 angs.append(dict(index=ai, yaw_deg=cs['yaws'][ai], color=cn, **({'mask': mn} if cfg['mask'] else {}), sheet=f'{n} frames in one row', **info,
                                  anchor_note='ground point under the asset origin (frame pixels)'))
-            if angs: meta['sets'][sname] = dict(camera_elevation_deg=cs['elev'], angles=angs)
+            if angs: meta['sets'][cfg.get('set_names', {}).get(sname, sname)] = dict(camera_elevation_deg=cs['elev'], angles=angs)
         json.dump(meta, open(os.path.join(out, f'{clip}.json'), 'w'), indent=1)
         print('wrote', out, clip)
 

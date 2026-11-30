@@ -13,9 +13,10 @@ Requirements: Blender 5.x on `PATH` (`brew install --cask blender`, or set `BLEN
 | `python art/pipeline/make_horse.py walk` | 8-frame walk loop |
 | `python art/pipeline/make_horse.py graze` | 8-frame grazing loop |
 | `python art/pipeline/make_asset.py bike` | `public/vehicles/ride_*` + `ride.json` (6-frame loop) |
-| `python art/pipeline/make_asset.py titan` | `public/titan/run_*`, `grab_*` + JSONs |
+| `python art/pipeline/make_asset.py titan` | `public/titan/run_giant_*`, `grab_giant_*` + JSONs (six yaws, -75..75) |
+| `blender -b -P art/pipeline/preview.py -- --asset titan --clip grab --n 10 --frames 5 --yaw -15 --ppm 110 --target bone:MiddleHand.R --out DIR` | close-up look-dev frame (any asset, any yaw, aim at a bone) |
 
-Useful flags: `--sets straight|corner`, `--angles 0,2`, `--samples 16` (fast preview), `--out DIR`.
+Useful flags: `--sets straight|corner|giant`, `--angles 0,2`, `--samples 16` (fast preview), `--out DIR`.
 Contact sheets: `python art/pipeline/contact_json.py public/vehicles/ride.json out.png [mask]`.
 
 Files: `lib.py` (camera, light, render, pose blending), `horse.py` (saddle cloth, plate, colors), `human.py` + `bike.py` + `titan.py` (the other assets),
@@ -24,4 +25,7 @@ Files: `lib.py` (camera, light, render, pose blending), `horse.py` (saddle cloth
 Conventions: orthographic camera at 96.9697 px/m, sun fixed in camera space (upper left), transparent background, no baked shadow.
 Mask webp is lossless: R coat, G silks / saddle cloth, B number plate. Color webp is quality 85. Frame crops are tight, so place sprites by `anchor`.
 `per_frame_anchor` (horse events) is the ground point under the Body bone, for animations whose body moves relative to the rig origin (fall).
-The giant is rendered at px_per_m / 4; JSON `scale_up` is 4.
+The giant is rendered at px_per_m / 4; JSON `scale_up` is 4. Its proportions are baked into the rest skeleton (`titan._bake_proportions`), so no bone is scaled at render time and limbs keep their length; the feet are pinned to the shins because the Man rig parents them to the root.
+It has one camera set, `giant` (elevation 24, yaws -75, -45, -15, 15, 45, 75), written to the JSON as `straight`: the game takes the nearest yaw for every view, wide and corner included.
+The bike rider is the jockey: grey mannequin, silks (long sleeves) and peaked skull cap in G, white breeches, black boots. The tank and side covers are in G too, so the bike takes the lane colour.
+The wheels spin under Cycles motion blur (keyframed around each frame, shutter 0.5); the mask render has no blur. `lib.glossy_sky` gives glossy rays a sky gradient so chrome reads, while diffuse light stays the calibrated white ambient.

@@ -96,6 +96,34 @@ def make_light(cam, strength=None, ambient=None):
     bg = w.node_tree.nodes['Background']; bg.inputs[0].default_value = (1, 1, 1, 1); bg.inputs[1].default_value = ambient
     bpy.context.scene.world = w
 
+def shade(obj, smooth_deg=None):
+    """Flat shading (None, the horse look), or smooth shading that keeps edges sharper than smooth_deg hard."""
+    me = obj.data
+    if me.has_custom_normals:   # glTF imports carry split normals that override the smoothing below
+        with bpy.context.temp_override(object=obj, active_object=obj, selected_objects=[obj]):
+            bpy.ops.mesh.customdata_custom_splitnormals_clear()
+    for p in me.polygons: p.use_smooth = smooth_deg is not None
+    if smooth_deg is not None: me.set_sharp_from_angle(angle=math.radians(smooth_deg))
+
+def glossy_sky(top=1.6, horizon=0.9, ground=0.08):
+    """Reflections only: glossy rays see a bright sky over a dark ground so metal and paint read as shiny.
+    Diffuse lighting stays the flat white ambient of make_light, so the colour grade matches the horse sheets."""
+    w = bpy.context.scene.world; nt = w.node_tree
+    bg = nt.nodes['Background']; out = nt.nodes['World Output']
+    lp = nt.nodes.new('ShaderNodeLightPath'); tc = nt.nodes.new('ShaderNodeTexCoord')
+    sep = nt.nodes.new('ShaderNodeSeparateXYZ'); ramp = nt.nodes.new('ShaderNodeValToRGB')
+    sky = nt.nodes.new('ShaderNodeBackground'); mix = nt.nodes.new('ShaderNodeMixShader')
+    up = nt.nodes.new('ShaderNodeMath'); up.operation = 'MULTIPLY_ADD'; up.inputs[1].default_value = 0.5; up.inputs[2].default_value = 0.5
+    nt.links.new(tc.outputs['Generated'], sep.inputs[0]); nt.links.new(sep.outputs['Z'], up.inputs[0]); nt.links.new(up.outputs[0], ramp.inputs[0])
+    els = ramp.color_ramp.elements
+    els[0].position, els[0].color = 0.45, (ground,) * 3 + (1,)
+    els[1].position, els[1].color = 0.75, (top,) * 3 + (1,)
+    mid = els.new(0.52); mid.color = (horizon,) * 3 + (1,)
+    nt.links.new(ramp.outputs[0], sky.inputs[0])
+    nt.links.new(lp.outputs['Is Glossy Ray'], mix.inputs[0])
+    nt.links.new(bg.outputs[0], mix.inputs[1]); nt.links.new(sky.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs[0])
+
 def emission_mat(name, rgb):
     m = bpy.data.materials.new(name); m.use_nodes = True
     nt = m.node_tree; nt.nodes.clear()

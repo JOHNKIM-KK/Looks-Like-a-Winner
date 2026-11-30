@@ -58,6 +58,16 @@ describe("sheet angles", () => {
     expect(pickEventAngle(giant, { set: "corner", index: 2, yawDeg: 40, flip: false })).toMatchObject({ set: "corner", angle: { index: 1 } });
   });
 
+  it("matches by yaw, not index, when the sheet's angles are spaced unlike the horse's", () => {
+    const sixYaws = raw([0, 1, 2, 3, 4, 5], []);
+    sixYaws.sets.straight.angles.forEach((angle, index) => (angle.yaw_deg = -75 + 30 * index));
+    const sheet = parseSheet("titanRun", sixYaws);
+    // straight index 1 is yaw -15 for a horse; the giant's index 1 is -45, so -15 must map to the giant's -15 (index 2)
+    expect(pickEventAngle(sheet, { set: "straight", index: 1, yawDeg: -15, flip: false })?.angle.yawDeg).toBe(-15);
+    expect(pickEventAngle(sheet, { set: "wide", index: 6, yawDeg: 75, flip: true })?.angle.yawDeg).toBe(75);
+    expect(pickEventAngle(sheet, { set: "corner", index: 2, yawDeg: 40, flip: false })).toMatchObject({ set: "straight", angle: { yawDeg: 45 } });
+  });
+
   it("holds the last frame of a one-shot and loops a loop", () => {
     expect(clipFrame(giant, 0.15)).toBe(1);
     expect(clipFrame(giant, 5)).toBe(3);

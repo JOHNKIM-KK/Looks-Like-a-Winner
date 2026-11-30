@@ -20,7 +20,9 @@ S = mod.build(mask=a.mask)
 lib.setup_render(W, H, a.samples, mask=a.mask)
 cs = cameras.SETS[a.set]
 cam = lib.make_camera(cs['elev'], cs['yaws'][a.angle], mod.ground_anchor(S), W, H, px_per_m=a.px_per_m)
-if not a.mask: lib.make_light(cam)
+if not a.mask:
+    lib.make_light(cam)
+    if hasattr(mod, 'after_light'): mod.after_light(S, cam)
 else:
     w = bpy.data.worlds.new('W'); w.use_nodes = True; w.node_tree.nodes['Background'].inputs[1].default_value = 0; bpy.context.scene.world = w
 pts = []

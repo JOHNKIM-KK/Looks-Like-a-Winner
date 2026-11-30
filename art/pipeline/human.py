@@ -6,7 +6,8 @@ import lib
 PREFIX = 'HumanArmature|'
 BASE_HEIGHT = 4.8  # glb units, standing
 
-def build(height_m=1.75, mask=False, silk_rgb=(0.5, 0.5, 0.5), tint=None):
+def build(height_m=1.75, smooth_deg=None):
+    """Load the Man rig at `height_m`. smooth_deg: smooth shading with edges sharper than this angle kept hard (None = flat)."""
     objs = lib.import_glb(os.path.join(lib.SRC, 'human', 'man.glb'))
     ico = [o for o in objs if o.name.startswith('Icosphere')]
     objs = [o for o in objs if o not in ico]
@@ -17,23 +18,35 @@ def build(height_m=1.75, mask=False, silk_rgb=(0.5, 0.5, 0.5), tint=None):
     rig = bpy.data.objects.new('HRIG', None); bpy.context.scene.collection.objects.link(rig)
     s = height_m / BASE_HEIGHT; rig.scale = (s, s, s); rig.rotation_euler = (0, 0, math.pi)
     root.parent = rig
-    for p in body.data.polygons: p.use_smooth = False
-    mats = {m.name: m for m in bpy.data.materials}
-    if mask:
-        for slot in body.material_slots:
-            n = slot.material.name
-            slot.material = lib.emission_mat('m_' + n, (0, 1, 0) if n == 'Shirt' else (0, 0, 0))
-    else:
-        c = mats['Shirt'].node_tree.nodes['Principled BSDF']; c.inputs['Base Color'].default_value = (*silk_rgb, 1)
-        c.inputs['Roughness'].default_value = 0.8
-        for n, m in mats.items():
-            m.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = 0
-            if n == 'Skin': 
-                b = m.node_tree.nodes['Principled BSDF'].inputs['Base Color']; v = b.default_value; b.default_value = (v[0] * 1.5, v[1] * 1.2, v[2] * 1.0, 1)
+    lib.shade(body, smooth_deg)
     return dict(rig=rig, arm=arm, body=body, scale=s)
 
+def paint(body, colors, mask=False, mask_g=()):
+    """colors: {Man material name: (rgb, roughness)}. In a mask render the materials in mask_g are G, the rest black."""
+    for slot in body.material_slots:
+        n = slot.material.name
+        if mask:
+            slot.material = lib.emission_mat('m_' + n, (0, 1, 0) if n in mask_g else (0, 0, 0))
+        elif n in colors:
+            rgb, rough = colors[n]
+            b = slot.material.node_tree.nodes['Principled BSDF']
+            b.inputs['Base Color'].default_value = (*rgb, 1); b.inputs['Roughness'].default_value = rough
+            b.inputs['Metallic'].default_value = 0
+
+def long_sleeves(body):
+    """Silks have long sleeves: Skin faces driven mostly by the arm bones move to the Shirt material."""
+    me = body.data; names = [m.name for m in me.materials]
+    skin, shirt = names.index('Skin'), names.index('Shirt')
+    arm_groups = {g.index for g in body.vertex_groups if g.name.split('.')[0] in ('UpperArm', 'LowerArm')}
+    def army(vi):
+        ws = me.vertices[vi].groups
+        best = max(ws, key=lambda g: g.weight, default=None)
+        return best is not None and best.group in arm_groups
+    for p in me.polygons:
+        if p.material_index == skin and all(army(v) for v in p.vertices): p.material_index = shirt
+
 def add_helmet(H, mask=False, rgb=(0.5, 0.5, 0.5), height_m=1.72):
-    """Skinned helmet: an ico sphere merged into the body mesh, 100% weighted to the Head bone."""
+    """Jockey skull cap with a short peak, merged into the body mesh and 100% weighted to the Head bone. Faces +Y."""
     import bmesh
     arm, body = H['arm'], H['body']; bpy.context.view_layer.update(); bpy.context.scene.frame_set(0)
     k = height_m / 1.75   # the Head bone is only a stub at the neck; the skull sits ~0.1 m above it
@@ -45,13 +58,18 @@ def add_helmet(H, mask=False, rgb=(0.5, 0.5, 0.5), height_m=1.72):
         m = lib.emission_mat('helm', (0, 1, 0))
     else:
         m = bpy.data.materials.new('Helmet'); m.use_nodes = True
-        bs = m.node_tree.nodes['Principled BSDF']; bs.inputs['Base Color'].default_value = (*rgb, 1); bs.inputs['Roughness'].default_value = 0.5
+        bs = m.node_tree.nodes['Principled BSDF']; bs.inputs['Base Color'].default_value = (*rgb, 1)
+        bs.inputs['Roughness'].default_value = 0.32; bs.inputs['Coat Weight'].default_value = 0.4
     body.data.materials.append(m); mi = len(body.data.materials) - 1
-    res = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
-    for v in res['verts']:
-        co = Vector((v.co.x * r * 0.95, v.co.y * r * 1.12, max(v.co.z, -0.35) * r))
-        v.co = inv @ (center + co); v[dl][gi] = 1.0
-    for f in {f for v in res['verts'] for f in v.link_faces}: f.material_index = mi; f.smooth = False
+    def add(verts, place):
+        for v in verts: v.co = inv @ (center + place(v.co)); v[dl][gi] = 1.0
+        for f in {f for v in verts for f in v.link_faces}: f.material_index = mi; f.smooth = True
+    shell = bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=12, radius=1.0)['verts']
+    add(shell, lambda c: Vector((c.x * r * 0.97, c.y * r * 1.12, max(c.z, -0.3) * r)))
+    # the peak: a flat half-lens over the eyes, tipped down 12 degrees
+    peak = bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=6, radius=1.0)['verts']
+    tilt = Matrix.Rotation(math.radians(-12), 3, 'X')
+    add(peak, lambda c: tilt @ Vector((c.x * r * 0.8, c.y * r * 0.7, c.z * r * 0.07)) + Vector((0, r * 0.8, -r * 0.24)))
     bm.to_mesh(body.data); bm.free()
     return body
 

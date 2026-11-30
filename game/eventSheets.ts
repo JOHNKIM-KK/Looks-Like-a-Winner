@@ -113,7 +113,7 @@ export function eventKey(id: EventSheetId, set: SetName, index: number) {
   return `ev-${id}-${set}-${index}`;
 }
 
-/** Lane-tintable overlay: saddle cloth and plate for horses, shirt and helmet for the rider. Null for sheets with no mask. */
+/** Lane-tintable overlay: saddle cloth and plate for horses; silks, cap and tank for the bike. Null for sheets with no mask. */
 export function overlayKey(id: EventSheetId, set: SetName, index: number) {
   return SPECS[id].overlay ? `ev-${id}-lane-${set}-${index}` : null;
 }
@@ -127,16 +127,14 @@ export function jsonKey(id: EventSheetId) {
 }
 
 /**
- * The sheet angle closest to the horse's picked view. Wide views and angles a sheet lacks
- * (the giant has three straight angles and one corner angle) take the nearest yaw.
+ * The sheet angle whose yaw is nearest the horse's picked view. Sheets that copy the horse cameras
+ * (the bike) hit the picked angle exactly; the giant has one set of six yaws (-75..75) for every view.
  */
 export function pickEventAngle(sheet: EventSheet, picked: PickedAngle): { set: SetName; angle: EventAngle } | null {
   const preferred: SetName = picked.set === "corner" && sheet.sets.corner.length > 0 ? "corner" : "straight";
   const set = sheet.sets[preferred].length > 0 ? preferred : preferred === "corner" ? "straight" : "corner";
-  const angles = sheet.sets[set];
   let best: EventAngle | undefined;
-  for (const angle of angles) {
-    if (picked.set === set && angle.index === picked.index) return { set, angle };
+  for (const angle of sheet.sets[set]) {
     if (!best || Math.abs(angle.yawDeg - picked.yawDeg) < Math.abs(best.yawDeg - picked.yawDeg)) best = angle;
   }
   return best ? { set, angle: best } : null;

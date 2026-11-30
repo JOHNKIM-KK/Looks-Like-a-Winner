@@ -13,4 +13,5 @@ Rejected: the other motorcycles on Poly Pizza found by search are CC-BY 3.0 (Pol
 
 Refetch: every file is under 2 MB and committed, so nothing is gitignored. To refetch, download the `.glb` URL above into the same path.
 The saddle cloth, number plate, helmet and the giant's proportions are made in Blender by `art/pipeline` (original work, same CC0 terms as the repo).
-The giant is an original design built from the Quaternius Man (stretched limbs and neck, pale skin, black eyes). It does not copy any existing character.
+The giant is an original design built from the Quaternius Man: gaunt stretched limbs and neck, oversized hands, sallow mottled skin, deep black eye sockets with pin-point pale pupils, a lipless grin of square teeth, ragged dark loincloth. It does not copy any existing character.
+The motorcycle keeps the glb's frame and body panels; its wheels, exhaust and materials are rebuilt in Blender by `bike.py`.
