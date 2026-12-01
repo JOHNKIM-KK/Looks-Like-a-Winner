@@ -102,7 +102,7 @@ export function parseSheet(id: EventSheetId, raw: RawSheet): EventSheet {
 export function sheetsNeeded(race: Pick<RaceResult, "horses" | "titan">): EventSheetId[] {
   const ids = new Set<EventSheetId>();
   for (const horse of race.horses) {
-    if (horse.fate?.kind === "down") ids.add("fall").add("down");
+    if (horse.fate?.kind === "down" || horse.fate?.kind === "flung") ids.add("fall").add("down");
     if (horse.fate?.kind === "graze") ids.add("walk").add("graze");
     if (horse.dismount?.mode === "bike") ids.add("ride");
   }

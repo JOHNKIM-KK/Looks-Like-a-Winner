@@ -473,13 +473,27 @@ function whinny(rate: number) {
   });
 }
 
+/**
+ * A giant's footfall: a sub thump dropping from 74 to 34 Hz, an octave above it so laptop and phone
+ * speakers still hear the weight, a dull impact burst, a crack of grit, and a long ground rumble.
+ */
 function titanStep(rate: number) {
   const rng = mulberry32(1304);
-  const low = biquad("lowpass", 160, 0.7, rate);
+  const impact = biquad("lowpass", 220, 0.7, rate);
+  const rumble = biquad("lowpass", 90, 0.7, rate);
+  const grit = biquad("bandpass", 900, 1.2, rate);
   let phase = 0;
-  return oneShot(1.1, rate, (t) => {
-    phase += (30 + 18 * Math.exp(-t / 0.08)) / rate;
-    return Math.tanh((Math.sin(TAU * phase) * Math.exp(-t / 0.35) + low.run(noise(rng)) * 5 * Math.exp(-t / 0.25)) * 2);
+  let octave = 0;
+  return oneShot(1.6, rate, (t) => {
+    const hz = 34 + 40 * Math.exp(-t / 0.06);
+    phase += hz / rate;
+    octave += (hz * 2.02) / rate;
+    const sub = Math.sin(TAU * phase) * Math.exp(-t / 0.45);
+    const punch = Math.sin(TAU * octave) * 0.7 * Math.exp(-t / 0.12);
+    const hit = impact.run(noise(rng)) * 6 * Math.exp(-t / 0.07);
+    const ground = rumble.run(noise(rng)) * 4 * Math.exp(-t / 0.7);
+    const crack = grit.run(noise(rng)) * 1.5 * Math.exp(-t / 0.012);
+    return Math.tanh((sub + punch + hit + ground + crack) * 2.2);
   });
 }
 

@@ -27,7 +27,7 @@ import {
 } from "./mix";
 import { renderSound } from "./synth";
 
-type AudioLogEntry = { kind: "unlock" | "scene" | "cue" | "ui"; id: string; raceTime?: number; at: number; played: boolean; rate?: number };
+type AudioLogEntry = { kind: "unlock" | "scene" | "cue" | "ui"; id: string; raceTime?: number; at: number; played: boolean; rate?: number; gain?: number };
 
 declare global {
   interface Window {
@@ -147,7 +147,7 @@ function setLoop(id: LoopId, gain: number, rate = 1) {
 function play(id: SoundId, gain: number, rate: number, raceTime?: number) {
   const buffer = rendered.get(id);
   const played = Boolean(ctx && buses && buffer);
-  log({ kind: id === "click" ? "ui" : "cue", id, raceTime, played, rate });
+  log({ kind: id === "click" ? "ui" : "cue", id, raceTime, played, rate, gain });
   if (!ctx || !buses || !buffer) return;
   const source = ctx.createBufferSource();
   source.buffer = buffer;

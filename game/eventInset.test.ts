@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Dismount } from "@/lib/incidents";
+import { INCIDENT_TUNING, type Dismount } from "@/lib/incidents";
 import { BIKE_SWAP_S } from "./fallenHorse";
 import { INSET_CAMERA, INSET_LABEL, INSET_TIMING, easeLook, insetAt, insetCues, insetLook, insetPlacement, sideOf } from "./eventInset";
 
@@ -34,10 +34,28 @@ describe("which incident the inset shows", () => {
   it("lets a newer incident take over without fading out", () => {
     const cues = insetCues([
       { number: 1, dismount: dismount(10, "collision") },
-      { number: 5, dismount: dismount(12, "titan") },
+      { number: 5, dismount: dismount(16, "titan") },
     ]);
-    const handover = 12 - INSET_TIMING.lead.titan + 0.01;
+    const handover = 16 - INSET_TIMING.lead.titan + 0.01;
     expect(insetAt(cues, handover)).toMatchObject({ cue: { number: 5, kind: "titan" }, reveal: 1 });
+  });
+
+  it("opens on the giant before it comes on and holds on its jockey through the bike's arrival", () => {
+    const cues = insetCues([{ number: 5, dismount: dismount(20, "titan", "bike") }]);
+    expect(cues).toHaveLength(1);
+    const enterAt = 20 - INCIDENT_TUNING.titanRunInS;
+    expect(insetAt(cues, enterAt - 0.05)?.cue.kind).toBe("titan");
+    expect(insetAt(cues, 20 + BIKE_SWAP_S + 2)).toMatchObject({ cue: { number: 5, kind: "titan" }, reveal: 1 });
+  });
+
+  it("shows a sweep as one shot on the first jockey hit, held past the last", () => {
+    const cues = insetCues([
+      { number: 1, dismount: dismount(11.4, "sweep", "bike") },
+      { number: 2, dismount: dismount(10.8, "sweep", "super") },
+      { number: 3, dismount: dismount(11.9, "sweep", "run") },
+    ]);
+    expect(cues).toEqual([{ number: 2, kind: "sweep", start: 10.8 - INSET_TIMING.lead.sweep, end: 11.9 + INSET_TIMING.hold.sweep }]);
+    expect(INSET_LABEL.sweep).toBe("거인 역주행");
   });
 
   it("fades in again for an incident after the inset has closed", () => {

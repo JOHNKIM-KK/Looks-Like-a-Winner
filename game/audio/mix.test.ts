@@ -45,19 +45,41 @@ describe("race cue plan", () => {
     expect(plan.needs).not.toContain("engine");
   });
 
-  it("the giant roars as it enters, stomps louder as it closes in, and bites after the grab", () => {
+  /** Footsteps before the impact: heard before the giant is on, each louder than the last, from near silence to full. */
+  const expectCrescendo = (plan: ReturnType<typeof planRaceAudio>, enterAt: number, impact: number) => {
+    const approach = plan.cues.filter((cue) => cue.sound === "titanStep" && cue.at < impact);
+    expect(approach.length).toBeGreaterThan(6);
+    expect(approach[0]!.at).toBeLessThan(enterAt);
+    expect(approach[0]!.gain).toBeLessThan(0.05);
+    expect(approach.at(-1)!.gain).toBeGreaterThan(0.8);
+    for (let index = 1; index < approach.length; index += 1) expect(approach[index]!.gain).toBeGreaterThan(approach[index - 1]!.gain);
+  };
+
+  it("the giant's footsteps swell from silence to a stomp, it grabs, bites, then roars", () => {
     const result = race({ cause: "titan", mode: "run" });
-    const eaten = result.horses.find((horse) => horse.fate?.kind === "eaten")!.fate!;
-    if (eaten.kind !== "eaten" || !result.titan) throw new Error("forced titan race has no titan");
+    if (result.titan?.action !== "eat") throw new Error("forced titan race has no eating giant");
+    const { enterAt, grabAt } = result.titan;
     const plan = planRaceAudio(result);
+    expectCrescendo(plan, enterAt, grabAt);
+    expect(plan.cues.find((cue) => cue.sound === "titanStep" && cue.at === grabAt)?.gain).toBe(1);
+    expect(cueAt(plan, "chomp")).toEqual([grabAt + 0.8]);
     const roar = cueAt(plan, "titanRoar");
     expect(roar).toHaveLength(1);
-    expect(roar[0]).toBeGreaterThanOrEqual(result.titan.enterAt);
-    expect(roar[0]).toBeLessThan(eaten.grabAt);
-    const approach = plan.cues.filter((cue) => cue.sound === "titanStep" && cue.at < eaten.grabAt);
-    expect(approach.length).toBeGreaterThan(2);
-    expect(approach.at(-1)!.gain).toBeGreaterThan(approach[0].gain);
-    expect(cueAt(plan, "chomp")).toEqual([eaten.grabAt + 0.8]);
+    expect(roar[0]).toBeGreaterThan(grabAt + 0.8);
+  });
+
+  it("the sweeping giant swells the same way, thuds through the field, and roars once it is through", () => {
+    const result = race({ cause: "sweep" });
+    if (result.titan?.action !== "sweep") throw new Error("forced sweep race has no sweep");
+    const { enterAt, firstHitAt, lastHitAt } = result.titan;
+    const plan = planRaceAudio(result);
+    expectCrescendo(plan, enterAt, firstHitAt);
+    const thuds = cueAt(plan, "thud");
+    expect(thuds[0]).toBe(firstHitAt);
+    expect(thuds.length).toBeGreaterThan(1);
+    expect(thuds.every((at) => at <= lastHitAt)).toBe(true);
+    expect(cueAt(plan, "titanRoar")).toEqual([lastHitAt + 1.1]);
+    expect(plan.incidents).toContain(firstHitAt);
   });
 
   it("a grazing horse munches softly and a summoned bike pops when the jockey gets up", () => {

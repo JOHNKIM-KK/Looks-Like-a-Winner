@@ -1,4 +1,4 @@
-import type { Dismount, DismountCause } from "@/lib/incidents";
+import { INCIDENT_TUNING, type Dismount, type DismountCause } from "@/lib/incidents";
 import { cameraFromLook, type CameraLook } from "./cameraState";
 import { BIKE_SWAP_S, type Heading } from "./fallenHorse";
 import { PROJECTION_CENTER, REFERENCE, type Rect } from "./stage";
@@ -14,15 +14,25 @@ export type InsetKind = DismountCause | "bike";
 export const INSET_LABEL: Record<InsetKind, string> = {
   collision: "낙마",
   titan: "거인 난입",
+  sweep: "거인 역주행",
   graze: "풀 뜯기",
   bike: "오토바이",
 };
 
-/** Race seconds. The race is precomputed, so an inset can open before its incident. */
+/**
+ * Race seconds. The race is precomputed, so an inset can open before its incident. The giant's
+ * cues open just before it comes on, and hold until its jockeys are up and running, bikes included.
+ */
 export const INSET_TIMING = {
-  lead: { collision: 0.8, titan: 1.6, graze: 0.6, bike: 0.5 } satisfies Record<InsetKind, number>,
-  /** After the dismount, or after the bike arrives. */
-  hold: { collision: 4.5, titan: 4, graze: 4.5, bike: 3.5 } satisfies Record<InsetKind, number>,
+  lead: {
+    collision: 0.8,
+    titan: INCIDENT_TUNING.titanRunInS + 0.4,
+    sweep: INCIDENT_TUNING.sweepRunInS + 0.4,
+    graze: 0.6,
+    bike: 0.5,
+  } satisfies Record<InsetKind, number>,
+  /** After the dismount, after the bike arrives, or after the sweep's last hit. */
+  hold: { collision: 4.5, titan: 5.5, sweep: 5.5, graze: 4.5, bike: 3.5 } satisfies Record<InsetKind, number>,
   fadeIn: 0.35,
   fadeOut: 0.45,
 } as const;
@@ -35,16 +45,27 @@ export type InsetCue = {
   end: number;
 };
 
-/** One cue per dismount, plus one for a bike's arrival. Sorted by start. */
+/**
+ * One cue per dismount, plus one for a bike's arrival. The giant's cue already holds through the
+ * bike, so its jockeys get no bike cue. A sweep is one cue on the first jockey hit, held past the last.
+ * Sorted by start.
+ */
 export function insetCues(horses: readonly { number: number; dismount: Dismount | null }[]): InsetCue[] {
   const cues: InsetCue[] = [];
-  const cue = (number: number, kind: InsetKind, at: number) =>
-    cues.push({ number, kind, start: at - INSET_TIMING.lead[kind], end: at + INSET_TIMING.hold[kind] });
+  const cue = (number: number, kind: InsetKind, at: number, until = at) =>
+    cues.push({ number, kind, start: at - INSET_TIMING.lead[kind], end: until + INSET_TIMING.hold[kind] });
+  const swept: { number: number; time: number }[] = [];
   for (const { number, dismount } of horses) {
     if (!dismount) continue;
+    if (dismount.cause === "sweep") {
+      swept.push({ number, time: dismount.time });
+      continue;
+    }
     cue(number, dismount.cause, dismount.time);
-    if (dismount.mode === "bike") cue(number, "bike", dismount.time + BIKE_SWAP_S);
+    if (dismount.mode === "bike" && dismount.cause !== "titan") cue(number, "bike", dismount.time + BIKE_SWAP_S);
   }
+  const first = swept.reduce<{ number: number; time: number } | null>((best, hit) => (!best || hit.time < best.time ? hit : best), null);
+  if (first) cue(first.number, "sweep", first.time, Math.max(...swept.map((hit) => hit.time)));
   return cues.sort((a, b) => a.start - b.start);
 }
 
@@ -98,8 +119,11 @@ export const INSET_CAMERA = {
   spreadDistance: 1.2,
   /** The partner leaves the frame once it is this far from the jockey. */
   partnerRange: [220, 420] as const,
-  /** The giant is tall, so its shot pulls back. */
+  /** The sweeping giant stays in the shot while it ploughs back through the field. */
+  sweepRange: [700, 1500] as const,
+  /** The giant is tall, so its shot pulls back. Once it has gone the shot pushes in on the jockey. */
   titanDistance: 1150,
+  afterTitanDistance: 520,
   elevation: 15,
   /** Degrees the camera swings from square-on toward behind the subject. Near square-on keeps along-track gaps across the frame. */
   behind: 12,
@@ -124,7 +148,7 @@ export function insetLook(kind: InsetKind, subject: Heading, other: { x: number;
   const C = INSET_CAMERA;
   const partner = kind === "bike" ? null : other;
   const spread = partner ? Math.hypot(partner.x - subject.x, partner.y - subject.y) : 0;
-  const [near, far] = C.partnerRange;
+  const [near, far] = kind === "sweep" ? C.sweepRange : C.partnerRange;
   const weight = partner ? 1 - clamp01((spread - near) / (far - near)) : 0;
   const targetX = subject.x + (partner ? (partner.x - subject.x) * 0.5 * weight : 0);
   const targetY = subject.y + (partner ? (partner.y - subject.y) * 0.5 * weight : 0);
@@ -135,7 +159,8 @@ export function insetLook(kind: InsetKind, subject: Heading, other: { x: number;
   const behind = (C.behind * Math.PI) / 180;
   const toCameraX = side * -ty * Math.cos(behind) - tx * Math.sin(behind);
   const toCameraY = side * tx * Math.cos(behind) - ty * Math.sin(behind);
-  const base = kind === "titan" ? C.titanDistance : C.distance;
+  const giant = kind === "titan" || kind === "sweep";
+  const base = giant ? (other ? C.titanDistance : C.afterTitanDistance) : C.distance;
   return {
     targetX,
     targetY,
