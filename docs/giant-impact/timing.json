@@ -1,0 +1,43 @@
+{
+  "eat": {
+    "impact": 11.2,
+    "lastHit": 11.2,
+    "giantEntersAt": 7.2,
+    "insetRace": [
+      6.83,
+      16.66
+    ],
+    "insetRaceS": 9.83,
+    "insetWallS": 11.15,
+    "labels": [
+      "거인 난입"
+    ],
+    "dismounts": [
+      "7:run@11.2"
+    ]
+  },
+  "sweep": {
+    "impact": 10.7,
+    "lastHit": 11.5,
+    "giantEntersAt": 7.2,
+    "insetRace": [
+      6.83,
+      16.97
+    ],
+    "insetRaceS": 10.14,
+    "insetWallS": 11.7,
+    "labels": [
+      "거인 역주행"
+    ],
+    "dismounts": [
+      "1:bike@11.5",
+      "4:super@10.8",
+      "7:bike@11.2",
+      "5:run@10.9",
+      "12:super@11.1",
+      "11:bike@11.5",
+      "2:bike@11.3",
+      "3:super@10.7"
+    ]
+  }
+}
