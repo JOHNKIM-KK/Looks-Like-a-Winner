@@ -2,13 +2,18 @@ import {
   ENGINE_PX_PER_M,
   STRAIGHT,
   innerRailRadius,
+  outerRailRadius,
+  presentationOnRadius,
   referenceDistance,
   trackPoint,
+  type TrackLogical,
 } from "@/game/track";
 import { HORSE_LENGTH_M } from "./lanes";
 import { mixSeed, mulberry32 } from "./rng";
 
-export type DismountCause = "collision" | "titan" | "graze";
+/** `titan` is the giant eating one horse; `sweep` is the giant running the wrong way and flinging every horse. */
+export type DismountCause = "collision" | "titan" | "sweep" | "graze";
+export type TitanAction = "eat" | "sweep";
 export type FootMode = "run" | "super" | "bike";
 export type TrackSpot = { progress: number; lane: number };
 
@@ -17,7 +22,7 @@ export type Dismount = {
   time: number;
   cause: DismountCause;
   mode: FootMode;
-  /** Where the horse stops (collision), is eaten (titan) or leaves the track (graze). */
+  /** Where the horse stops (collision), is eaten (titan), is hit (sweep) or leaves the track (graze). */
   horseAt: TrackSpot;
   /** Collision: the other horse. */
   partnerId?: string;
@@ -32,9 +37,27 @@ export type HorseFate =
       from: TrackSpot;
       spot: { x: number; y: number };
       walkUntil: number;
+    }
+  /** Swept: thrown off the track in an arc, lands at `spot` at `landAt`, then lies down. */
+  | { kind: "flung"; from: TrackSpot; spot: TrackLogical; landAt: number; spin: 1 | -1 };
+
+export type TitanPlan =
+  | { action: "eat"; enterAt: number; grabAt: number; targetId: string; at: TrackSpot }
+  | {
+      action: "sweep";
+      enterAt: number;
+      /** Track progress of the giant at `enterAt`. It runs back toward the start at `speed` progress per second. */
+      from: number;
+      speed: number;
+      lane: number;
+      firstHitAt: number;
+      lastHitAt: number;
     };
 
-export type TitanPlan = { enterAt: number; targetId: string };
+/** Track progress of the sweeping giant at `time`. */
+export function sweepProgress(plan: { enterAt: number; from: number; speed: number }, time: number) {
+  return plan.from - plan.speed * (time - plan.enterAt);
+}
 
 export type IncidentPlan = {
   dismounts: Map<string, Dismount>;
@@ -75,7 +98,22 @@ export const INCIDENT_TUNING = {
   collisionEarliest: [4, 20],
   collisionLaneGap: 1.05,
   titanEnter: [8, 28],
-  titanRunInS: 2.5,
+  /** Eat: seconds from the giant's entrance to the grab. */
+  titanRunInS: 4,
+  /** Share of giant entrances that sweep the whole field instead of eating one horse. */
+  sweepShare: 0.5,
+  /** Sweep: seconds from the entrance until the giant reaches the leader. */
+  sweepRunInS: 3.5,
+  /** Ground speed of the giant running against the race. */
+  sweepSpeedMps: 10,
+  /** No sweep once the leader is past this share; the giant eats one horse instead. */
+  sweepLeaderCutoff: 0.68,
+  /** A swept horse flies this long, lands this far behind the hit, this far past the rail. */
+  sweepFlingS: 0.9,
+  sweepFlingBackM: [3, 8],
+  sweepFlingOutM: [2.5, 6],
+  /** Safety net: a sweep stops looking for riders this long after the entrance. */
+  sweepGiveUpS: 15,
   grazeAt: [10, 30],
   grazeTop: [1, 3],
   grazeWalkS: 3,
@@ -108,13 +146,13 @@ export function footSpeedFactor(mode: FootMode, sinceDismount: number) {
   );
 }
 
-/** Debug URL override: `?incident=collision|titan|graze&mode=run|super|bike`. Unknown values are dropped. */
+/** Debug URL override: `?incident=collision|titan|sweep|graze&mode=run|super|bike`. Unknown values are dropped. */
 export function parseForcedIncident(search: string): ForcedIncident | null {
   const params = new URLSearchParams(search);
   const cause = params.get("incident");
   const mode = params.get("mode");
   const forced: ForcedIncident = {};
-  if (cause === "collision" || cause === "titan" || cause === "graze")
+  if (cause === "collision" || cause === "titan" || cause === "sweep" || cause === "graze")
     forced.cause = cause;
   if (mode === "run" || mode === "super" || mode === "bike") forced.mode = mode;
   return forced.cause || forced.mode ? forced : null;
@@ -152,6 +190,7 @@ export type IncidentSchedule = {
   /** Earliest start of each collision, ascending. */
   collisions: number[];
   titanAt: number | null;
+  titanAction: TitanAction;
   graze: { at: number; count: number } | null;
   forced: ForcedIncident | null;
 };
@@ -181,11 +220,15 @@ export function planIncidents(
   const grazeCount = Math.floor(
     between(random, [T.grazeTop[0], T.grazeTop[1] + 1]),
   );
+  // Rolled last so every earlier roll keeps the value it had before the sweep existed.
+  const titanAction: TitanAction = random() < T.sweepShare ? "sweep" : "eat";
 
   if (forced?.cause) {
+    const giant = forced.cause === "titan" || forced.cause === "sweep";
     return {
       collisions: forced.cause === "collision" ? [T.firstAt + 1] : [],
-      titanAt: forced.cause === "titan" ? 7 + (titanEnter % 1) : null,
+      titanAt: giant ? 7 + (titanEnter % 1) : null,
+      titanAction: forced.cause === "sweep" ? "sweep" : "eat",
       graze:
         forced.cause === "graze"
           ? { at: 8 + (grazeAt % 1), count: grazeCount }
@@ -202,6 +245,7 @@ export function planIncidents(
   return {
     collisions,
     titanAt: titanRoll < T.titanChance ? titanEnter : null,
+    titanAction,
     graze:
       grazeRoll < T.grazeChance ? { at: grazeAt, count: grazeCount } : null,
     forced,
@@ -257,8 +301,21 @@ export function createDirector(
   let collisionsDone = 0;
   let titanDone = schedule.titanAt === null;
   let grazeDone = schedule.graze === null;
-  let titanGrabAt: number | null = null;
+  let giant:
+    | { action: "eat"; enterAt: number; grabAt: number; targetId: string }
+    | { action: "sweep"; enterAt: number; from: number; speed: number; lane: number; passed: Set<string>; hits: number[] }
+    | null = null;
+  let lastStep = { time: 0, leader: 0 };
   let lastIncident = -Infinity;
+
+  /** Thrown back and off the track, into the infield or past the outer rail. */
+  function fling(from: TrackSpot, time: number, inward: boolean): HorseFate {
+    const back = between(random, T.sweepFlingBackM) / RACE_LENGTH_M;
+    const out = between(random, T.sweepFlingOutM) * ENGINE_PX_PER_M;
+    const radius = inward ? innerRailRadius() - out : outerRailRadius() + out;
+    const spot = presentationOnRadius(Math.max(0, from.progress - back), radius);
+    return { kind: "flung", from, spot, landAt: time + T.sweepFlingS, spin: inward ? -1 : 1 };
+  }
 
   function leave(
     entry: FieldEntry,
@@ -311,7 +368,7 @@ export function createDirector(
         time >= T.firstAt &&
         time - lastIncident >= T.minGap;
 
-      /** A pending titan owns the screen from its entrance until the grab. */
+      /** A pending giant owns the screen from its entrance until the grab, or until the sweep has hit every rider. */
       const titanSoon =
         !titanDone &&
         schedule.titanAt !== null &&
@@ -321,37 +378,62 @@ export function createDirector(
         schedule.graze !== null &&
         Math.abs(time - schedule.graze.at) < T.minGap;
 
+      const leaderRate =
+        time > lastStep.time ? (leader - lastStep.leader) / (time - lastStep.time) : 0;
+      lastStep = { time, leader };
+
       if (!titanDone && schedule.titanAt !== null) {
-        if (titanGrabAt === null && time >= schedule.titanAt) {
-          const pool = field.filter(
-            (entry) => entry.mounted && entry.racing && entry.progress < 1,
-          );
-          const target =
-            pool.length > 0 && leader <= T.leaderCutoff
-              ? pool[Math.floor(random() * pool.length)]
-              : undefined;
-          if (target) {
-            plan.titan = { enterAt: time, targetId: target.id };
-            titanGrabAt = time + T.titanRunInS;
-          } else {
+        if (giant === null && time >= schedule.titanAt) {
+          if (mounted.length === 0 || leader > T.leaderCutoff) {
             titanDone = true;
+          } else if (schedule.titanAction === "sweep" && leader <= T.sweepLeaderCutoff) {
+            const speed = T.sweepSpeedMps / RACE_LENGTH_M;
+            giant = {
+              action: "sweep",
+              enterAt: time,
+              from: leader + T.sweepRunInS * (speed + leaderRate),
+              speed,
+              lane: mounted.reduce((sum, entry) => sum + entry.lane, 0) / mounted.length,
+              passed: new Set(),
+              hits: [],
+            };
+          } else {
+            const target = mounted[Math.floor(random() * mounted.length)] as FieldEntry;
+            giant = { action: "eat", enterAt: time, grabAt: time + T.titanRunInS, targetId: target.id };
           }
         }
-        if (titanGrabAt !== null && time + 1e-6 >= titanGrabAt && plan.titan) {
-          const target = field.find(
-            (entry) => entry.id === plan.titan?.targetId,
-          );
+        if (giant?.action === "eat" && time + 1e-6 >= giant.grabAt) {
+          const { enterAt, targetId } = giant;
+          const target = field.find((entry) => entry.id === targetId);
           if (target && target.mounted && target.racing) {
             const dismount = leave(target, time, "titan");
-            plan.fates.set(target.id, {
-              kind: "eaten",
-              at: dismount.horseAt,
-              titanFrom: plan.titan.enterAt,
-              grabAt: time,
-            });
+            plan.fates.set(target.id, { kind: "eaten", at: dismount.horseAt, titanFrom: enterAt, grabAt: time });
+            plan.titan = { action: "eat", enterAt, grabAt: time, targetId, at: dismount.horseAt };
             born.push({ id: target.id, dismount });
           }
           titanDone = true;
+        }
+        if (giant?.action === "sweep") {
+          const sweep = giant;
+          const at = sweepProgress(sweep, time);
+          // A horse the giant reaches mid-skill is hit as soon as the skill lets go of it.
+          for (const entry of field)
+            if (entry.mounted && entry.progress < 1 && entry.progress >= at) sweep.passed.add(entry.id);
+          for (const entry of field) {
+            if (!sweep.passed.has(entry.id) || !entry.mounted || !entry.racing) continue;
+            const dismount = leave(entry, time, "sweep");
+            plan.fates.set(entry.id, fling(dismount.horseAt, time, entry.lane < sweep.lane));
+            born.push({ id: entry.id, dismount });
+            sweep.hits.push(time);
+          }
+          const hit = new Set(born.map((entry) => entry.id));
+          const left = field.some((entry) => entry.mounted && entry.progress < 1 && !hit.has(entry.id));
+          if (!left || time - sweep.enterAt > T.sweepGiveUpS) {
+            const [firstHitAt, lastHitAt] = [sweep.hits[0], sweep.hits.at(-1)];
+            if (firstHitAt !== undefined && lastHitAt !== undefined)
+              plan.titan = { action: "sweep", enterAt: sweep.enterAt, from: sweep.from, speed: sweep.speed, lane: sweep.lane, firstHitAt, lastHitAt };
+            titanDone = true;
+          }
         }
       }
 

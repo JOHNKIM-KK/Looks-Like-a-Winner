@@ -102,6 +102,7 @@ const CASES: Record<string, ForcedIncident> = {
   collision: { cause: "collision", mode: "super" },
   titan: { cause: "titan", mode: "run" },
   "graze-bike": { cause: "graze", mode: "bike" },
+  sweep: { cause: "sweep" },
 };
 
 describe("offline mixdown", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Dismount, HorseFate } from "@/lib/incidents";
-import { bodyAt, stampWord } from "./fallenHorse";
+import { bodyAt, hitStops, stampWord } from "./fallenHorse";
 
 const logical = (progress: number, lane: number) => ({ x: progress * 1000, y: lane * 10, tx: 1, ty: 0 });
 const dismount = (mode: Dismount["mode"] = "run"): Dismount => ({ time: 10, cause: "graze", mode, horseAt: { progress: 0.3, lane: 2 } });
@@ -65,5 +65,38 @@ describe("titan", () => {
     expect(leaving?.phase).toBe("leave");
     expect(Math.sign(leaving?.at.ty ?? 0)).toBe(-Math.sign(start?.at.ty ?? 0) || 1);
     expect(titanAt(5, 7.5, 12, target)).toBeNull();
+  });
+});
+
+describe("giant sweep", () => {
+  const plan = { action: "sweep", enterAt: 10, from: 0.5, speed: 0.02, lane: 4, firstHitAt: 12, lastHitAt: 13 } as const;
+
+  it("runs back down the track against the race, then veers out and is gone", async () => {
+    const { titanPose, SWEEP_TAIL_S, TITAN_LEAVE_S } = await import("./fallenHorse");
+    expect(titanPose(plan, 9.9, logical)).toBeNull();
+    const early = titanPose(plan, 10, logical);
+    const later = titanPose(plan, 11, logical);
+    expect(early).toMatchObject({ phase: "charge", at: { x: 500, y: 40, tx: -1 } });
+    expect(later?.at.x).toBeCloseTo(480, 6);
+    const veering = titanPose(plan, 13 + SWEEP_TAIL_S + TITAN_LEAVE_S / 2, logical);
+    expect(veering?.at.y).toBeGreaterThan(40);
+    expect(titanPose(plan, 13 + SWEEP_TAIL_S + TITAN_LEAVE_S + 0.01, logical)).toBeNull();
+  });
+
+  it("throws a swept horse in a spinning arc that lands upright, then lies down where it fell", () => {
+    const fate: HorseFate = { kind: "flung", from: { progress: 0.3, lane: 2 }, spot: { x: 280, y: -100, tx: 1, ty: 0 }, landAt: 10.9, spin: -1 };
+    const hit: Dismount = { ...dismount(), cause: "sweep" };
+    const top = bodyAt(fate, hit, 10.45, logical);
+    expect(top).toMatchObject({ pose: "flying", lift: 1 });
+    expect(top?.spin).toBeCloseTo(-180, 6);
+    expect(bodyAt(fate, hit, 10.9, logical)).toMatchObject({ pose: "down", since: 0, at: { x: 280, y: -100 } });
+  });
+
+  it("slows the clock once, on the first hit, longer than a collision", () => {
+    const hits = [10.7, 10.9, 11.3].map((time) => ({ dismount: { ...dismount(), time, cause: "sweep" as const } }));
+    const crash = { dismount: { ...dismount(), time: 5, cause: "collision" as const } };
+    const stops = hitStops([crash, ...hits]);
+    expect(stops.map((stop) => stop.time)).toEqual([5, 10.7]);
+    expect(stops[1]!.wallS * stops[1]!.scale).toBeGreaterThan(stops[0]!.wallS * stops[0]!.scale * 3);
   });
 });

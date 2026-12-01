@@ -1,11 +1,13 @@
 import { FINISH_M } from "./lanes";
 import { describe, expect, it } from "vitest";
+import { ENGINE_PX_PER_M, LANE_COUNT, presentationLogical } from "@/game/track";
 import { fieldHorses } from "./field";
 import {
   INCIDENT_TUNING,
   footSpeedFactor,
   planIncidents,
   rollMode,
+  sweepProgress,
   type FootMode,
 } from "./incidents";
 import { mockHorses } from "./mockHorses";
@@ -56,12 +58,22 @@ describe("director", () => {
             .map((entry) => entry.time),
         ).size;
       expect(timesOf("collision")).toBeLessThanOrEqual(2);
-      expect(timesOf("titan")).toBeLessThanOrEqual(1);
+      expect(timesOf("titan") + Math.min(1, timesOf("sweep"))).toBeLessThanOrEqual(1);
       expect(timesOf("graze")).toBeLessThanOrEqual(1);
       expect(
         dismounts.filter((entry) => entry.cause === "collision").length,
       ).toBe(timesOf("collision"));
-      const times = [...new Set(dismounts.map((entry) => entry.time))].sort(
+      const sweep = result.titan?.action === "sweep" ? result.titan : null;
+      expect(Boolean(sweep)).toBe(timesOf("sweep") > 0);
+      // A sweep is one incident however many horses it hits, and it leaves nobody in the saddle.
+      if (sweep) {
+        expect(result.horses.every((horse) => horse.dismount)).toBe(true);
+        for (const entry of dismounts)
+          if (entry.cause !== "sweep") expect(entry.time).toBeLessThan(sweep.firstHitAt);
+      }
+      const incidentTime = (entry: (typeof dismounts)[number]) =>
+        entry.cause === "sweep" && sweep ? sweep.firstHitAt : entry.time;
+      const times = [...new Set(dismounts.map(incidentTime))].sort(
         (a, b) => a - b,
       );
       for (let index = 1; index < times.length; index += 1) {
@@ -71,15 +83,14 @@ describe("director", () => {
       }
       for (const entry of dismounts) {
         expect(entry.time).toBeGreaterThanOrEqual(T.firstAt);
-        const decidedAt =
-          entry.cause === "titan"
-            ? (result.titan?.enterAt ?? entry.time)
-            : entry.time;
+        const giant = entry.cause === "titan" || entry.cause === "sweep";
+        const decidedAt = giant ? (result.titan?.enterAt ?? entry.time) : entry.time;
         const index = Math.round(decidedAt / 0.1);
         const leader = Math.max(
           ...result.horses.map((horse) => horse.samples[index] ?? 0),
         );
-        expect(leader).toBeLessThanOrEqual(T.leaderCutoff + 0.01);
+        const cutoff = entry.cause === "sweep" ? T.sweepLeaderCutoff : T.leaderCutoff;
+        expect(leader).toBeLessThanOrEqual(cutoff + 0.01);
       }
     }
   });
@@ -89,7 +100,13 @@ describe("director", () => {
     for (const seed of SEEDS)
       for (const horse of race(seed).horses)
         if (horse.dismount) seen.add(horse.dismount.cause);
-    expect([...seen].sort()).toEqual(["collision", "graze", "titan"]);
+    expect([...seen].sort()).toEqual(["collision", "graze", "sweep", "titan"]);
+  });
+
+  it("splits the giant's entrances between eating one horse and sweeping the field", () => {
+    const giants = Array.from({ length: 1000 }, (_, index) => planIncidents(index + 1)).filter((plan) => plan.titanAt !== null);
+    const sweeps = giants.filter((plan) => plan.titanAction === "sweep").length;
+    expect(Math.abs(sweeps / giants.length - T.sweepShare)).toBeLessThan(0.06);
   });
 
   it("pairs each fate with its dismount", () => {
@@ -97,7 +114,7 @@ describe("director", () => {
       for (const horse of race(seed).horses) {
         expect(Boolean(horse.fate)).toBe(Boolean(horse.dismount));
         if (!horse.dismount || !horse.fate) continue;
-        const want = { collision: "down", titan: "eaten", graze: "graze" }[
+        const want = { collision: "down", titan: "eaten", sweep: "flung", graze: "graze" }[
           horse.dismount.cause
         ];
         expect(horse.fate.kind).toBe(want);
@@ -107,7 +124,7 @@ describe("director", () => {
 });
 
 describe("forced incidents", () => {
-  it.each(["collision", "titan", "graze"] as const)(
+  it.each(["collision", "titan", "sweep", "graze"] as const)(
     "forces %s with the chosen mode",
     (cause) => {
       const result = race(11, { force: { cause, mode: "super" } });
@@ -121,6 +138,84 @@ describe("forced incidents", () => {
       ).toBe(true);
     },
   );
+});
+
+describe("giant sweep", () => {
+  const SWEEP_SEEDS = SEEDS.slice(0, 60);
+  const swept = (seed: number, mode?: FootMode) => {
+    const result = race(seed, { force: { cause: "sweep", ...(mode ? { mode } : {}) } });
+    if (result.titan?.action !== "sweep") throw new Error(`seed ${seed}: no sweep`);
+    return { result, plan: result.titan };
+  };
+
+  it("hits every horse where the giant reaches it, front first, a beat apart", () => {
+    for (const seed of SWEEP_SEEDS) {
+      const { result, plan } = swept(seed);
+      expect(result.horses.every((horse) => horse.dismount?.cause === "sweep"), `seed ${seed}`).toBe(true);
+      expect(plan.lastHitAt - plan.firstHitAt, `seed ${seed}`).toBeGreaterThan(0.3);
+      for (const horse of result.horses) {
+        const hit = horse.dismount!;
+        expect(hit.horseAt.progress).toBeGreaterThanOrEqual(sweepProgress(plan, hit.time) - 1e-9);
+        expect(hit.time).toBeGreaterThanOrEqual(plan.firstHitAt);
+        expect(hit.time).toBeLessThanOrEqual(plan.lastHitAt);
+      }
+      const order = [...result.horses].sort((a, b) => a.dismount!.time - b.dismount!.time);
+      expect(order[0]!.dismount!.horseAt.progress).toBeGreaterThan(order.at(-1)!.dismount!.horseAt.progress);
+    }
+  });
+
+  it("flings each horse clear of the lanes", () => {
+    for (const seed of SWEEP_SEEDS.slice(0, 20)) {
+      for (const horse of swept(seed).result.horses) {
+        const fate = horse.fate;
+        if (fate?.kind !== "flung") throw new Error("swept horse is not flung");
+        expect(fate.landAt).toBeCloseTo(horse.dismount!.time + T.sweepFlingS, 6);
+        let nearest = Infinity;
+        for (let p = fate.from.progress - 0.06; p <= fate.from.progress + 0.01; p += 0.0005)
+          for (let lane = 1; lane <= LANE_COUNT; lane += 0.5) {
+            const at = presentationLogical(p, lane);
+            nearest = Math.min(nearest, Math.hypot(at.x - fate.spot.x, at.y - fate.spot.y));
+          }
+        expect(nearest / ENGINE_PX_PER_M, `seed ${seed} ${horse.id}`).toBeGreaterThan(1.5);
+      }
+    }
+  });
+
+  it("rolls each jockey's mode on its own, so supers and bikes share the track", () => {
+    let mixed = 0;
+    let crowded = 0;
+    for (const seed of SWEEP_SEEDS) {
+      const { result } = swept(seed);
+      const modes = result.horses.map((horse) => horse.dismount!.mode);
+      if (new Set(modes).size > 1) mixed += 1;
+      const count = (mode: FootMode) => modes.filter((entry) => entry === mode).length;
+      if (count("bike") >= 2 && count("super") >= 2) crowded += 1;
+      for (const horse of result.horses)
+        if (horse.dismount!.mode === "bike") expect(horse.dismount!.horseAt.progress).toBeLessThan(1 - T.bikeMinRemaining);
+    }
+    expect(mixed).toBe(SWEEP_SEEDS.length);
+    expect(crowded / SWEEP_SEEDS.length).toBeGreaterThan(0.8);
+    expect(swept(5, "bike").result.horses.every((horse) => horse.dismount!.mode === "bike")).toBe(true);
+  });
+
+  it("brings every jockey home in a correct ranking", () => {
+    for (const seed of SWEEP_SEEDS) {
+      const { result } = swept(seed);
+      const order = [...result.horses].sort((a, b) => a.finishTime - b.finishTime || a.number - b.number);
+      expect(result.ranking.map((horse) => horse.id)).toEqual(order.map((horse) => horse.id));
+      for (const horse of result.horses) expect(horse.finishTime, `seed ${seed} ${horse.id}`).toBeLessThan(70);
+    }
+  });
+
+  it("falls back to eating one horse when the leader is too far on to sweep", () => {
+    for (const seed of SEEDS) {
+      const result = race(seed);
+      if (planIncidents(seed).titanAction !== "sweep" || !result.titan) continue;
+      const index = Math.round(result.titan.enterAt / 0.1);
+      const leader = Math.max(...result.horses.map((horse) => horse.samples[index] ?? 0));
+      expect(result.titan.action).toBe(leader <= T.sweepLeaderCutoff ? "sweep" : "eat");
+    }
+  });
 });
 
 describe("mode roll", () => {

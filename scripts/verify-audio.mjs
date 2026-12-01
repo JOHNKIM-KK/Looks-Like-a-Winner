@@ -4,6 +4,7 @@ import { chromium } from "playwright";
  * Drives the real app and checks the audio cues through the dev-only `window.__audioLog`:
  * nothing before the first gesture, each incident cue at its race time, the cheer at the winner's
  * finish, the result sting, no console errors, and that the mute toggle zeroes the master gain and persists.
+ * For the giant it also checks the footsteps before the impact: every step louder than the last, from near silence to near full.
  * Run `next dev -p 3160`, then `node scripts/verify-audio.mjs`. ONLY=<case> runs one case.
  */
 const base = process.env.BASE_URL ?? "http://localhost:3160";
@@ -12,9 +13,22 @@ const speed = Number(process.env.SPEED ?? 2);
 /** Cue lands within one coarse frame of its planned race time. */
 const TOLERANCE = 0.06 * speed + 0.05;
 
+const firstOf = (i, cause) => Math.min(...i.filter((x) => x.cause === cause).map((x) => x.time));
+const lastOf = (i, cause) => Math.max(...i.filter((x) => x.cause === cause).map((x) => x.time));
 const cases = [
   { name: "collision", query: "incident=collision&mode=super", expect: (i) => i.filter((x) => x.cause === "collision").flatMap((x) => [["thud", x.time], ["whinny", x.time + 0.05], ["whoosh", x.time + 0.77]]) },
-  { name: "titan", query: "incident=titan&mode=run", expect: (i) => i.filter((x) => x.cause === "titan").flatMap((x) => [["titanRoar", null], ["whinny", x.time + 0.05], ["chomp", x.time + 0.8]]) },
+  {
+    name: "titan",
+    query: "incident=titan&mode=run",
+    impact: (i) => firstOf(i, "titan"),
+    expect: (i) => i.filter((x) => x.cause === "titan").flatMap((x) => [["whinny", x.time + 0.05], ["chomp", x.time + 0.8], ["titanRoar", x.time + 1.0]]),
+  },
+  {
+    name: "sweep",
+    query: "incident=sweep",
+    impact: (i) => firstOf(i, "sweep"),
+    expect: (i) => [["thud", firstOf(i, "sweep")], ["gasp", firstOf(i, "sweep") + 0.1], ["titanRoar", lastOf(i, "sweep") + 1.1]],
+  },
   { name: "graze-bike", query: "incident=graze&mode=bike", expect: (i) => i.filter((x) => x.cause === "graze").flatMap((x) => [["graze", x.time], ["bikePop", x.time + 0.77]]) },
 ];
 const only = process.env.ONLY;
@@ -85,6 +99,17 @@ for (const item of cases) {
   for (const [sound, at] of [["bell", 0], ["gate", 0], ...item.expect(incidents), ["cheer", winnerAt]]) {
     const hit = cues.find((cue) => cue.id === sound && (at == null || Math.abs(cue.raceTime - at) <= TOLERANCE + 0.15));
     check(Boolean(hit?.played), `${sound} fired${at == null ? "" : ` at ${at.toFixed(2)}`}`, hit ? `logged raceTime ${hit.raceTime.toFixed(2)} rate ${hit.rate.toFixed(2)}` : "missing");
+  }
+  if (item.impact) {
+    const impact = item.impact(incidents);
+    const steps = cues.filter((cue) => cue.id === "titanStep" && cue.raceTime < impact - TOLERANCE);
+    const gains = steps.map((cue) => cue.gain);
+    const rising = gains.every((gain, index) => index === 0 || gain > gains[index - 1]);
+    check(
+      steps.length > 6 && rising && gains[0] < 0.05 && gains.at(-1) > 0.8,
+      "giant footsteps rise step by step from near silence to near full before the impact",
+      `${steps.length} steps, gains ${gains.map((gain) => gain.toFixed(3)).join(" ")}`,
+    );
   }
   const unplayed = cues.filter((cue) => !cue.played).map((cue) => cue.id);
   check(unplayed.length === 0, "every cue had its buffer ready", unplayed.join(","));

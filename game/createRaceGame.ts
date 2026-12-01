@@ -90,7 +90,7 @@ import {
 } from "@/game/mountedPair";
 import { ridePose } from "@/game/jockeyRide";
 import { paintGallop } from "@/game/spriteFrames";
-import { bodyAt, hitStops, stampWord, titanAt, FOOT_START_S, GRAB_CLOSE_S } from "@/game/fallenHorse";
+import { bodyAt, hitStops, stampWord, titanPose, FLING_HEIGHT_M, FOOT_START_S, GRAB_CLOSE_S, type HitStop, type TitanPhase } from "@/game/fallenHorse";
 import { sheetsNeeded, type EventSheetId, type EventSheets } from "@/game/eventSheets";
 import { eventTextureBytes, loadEventSheets, removeEventTextures } from "@/game/eventLoader";
 import {
@@ -166,7 +166,7 @@ type Actor = {
   rig: IncidentRig;
 };
 
-type TitanNow = { phase: "run" | "grab" | "leave"; since: number; at: Heading; picked: PickedAngle; drawn: number };
+type TitanNow = { phase: TitanPhase; since: number; at: Heading; picked: PickedAngle; drawn: number };
 
 /**
  * One projection of the world: the race camera, or the incident inset. The same sprites are painted
@@ -335,8 +335,6 @@ function liveShown(horse: RaceHorse, progress: number, time: number) {
 }
 
 const SKILL_LEAD = 0.1;
-const HIT_SCALE = 0.35;
-const HIT_WALL_S = 0.6;
 
 export type RaceGameHandle = {
   setStage(stage: Stage): void;
@@ -421,8 +419,9 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
   let playback = 1;
   const hits = hitStops(race.horses);
   let hitNext = 0;
-  /** Wall-clock end of the slow-mo at a collision or titan grab. Race time slows, results do not change. */
+  /** Wall-clock end of the slow-mo at a collision or giant hit, and its clock rate. Race time slows, results do not change. */
   let hitUntil = -1;
+  let hitRate = 1;
   let titanSprite: Phaser.GameObjects.Sprite | null = null;
   /** Event sheets this race needs, loaded while the intro plays. The intro holds until they are in. */
   let eventSheets: EventSheets = {};
@@ -789,16 +788,18 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
       }
       if (gateOpen < 1) gateOpen = Math.min(1, gateOpen + wall / 0.28);
       const before = finishState.phase.kind;
-      const hitScale = wallClock < hitUntil ? HIT_SCALE : 1;
+      const hitScale = wallClock < hitUntil ? hitRate : 1;
       finishState = advanceFinish(finishState, wall * hitScale, finishPlan);
       raceTime = finishState.raceTime;
       playback = timeScale(finishState, finishPlan) * hitScale;
       while (hitNext < hits.length && raceTime >= (hits[hitNext]?.time ?? Infinity)) {
-        hitUntil = wallClock + HIT_WALL_S;
-        if (hits[hitNext]?.shake) this.cameras.main.shake(260, 0.004);
+        const hit = hits[hitNext] as HitStop;
+        hitUntil = wallClock + hit.wallS;
+        hitRate = hit.scale;
+        this.cameras.main.shake(hit.shake.ms, hit.shake.intensity);
         hitNext += 1;
         // The hit lands this frame: slow from here, so its sound and pose open in slow-mo.
-        playback = timeScale(finishState, finishPlan) * HIT_SCALE;
+        playback = timeScale(finishState, finishPlan) * hitRate;
       }
       if (finishState.phase.kind !== before) {
         (cameraDebugHost().__finishLog ??= []).push({ kind: finishState.phase.kind, at: performance.now(), clock: wallClock, raceTime });
@@ -911,11 +912,8 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
       const subject = getLogicalAt(actor.progress, actor.runOutAt?.lane ?? laneAt(horse.lanes, raceTime));
       const kind = frame.cue.kind;
       const body = horse.dismount && horse.fate ? bodyAt(horse.fate, horse.dismount, raceTime, getLogicalAt) : null;
-      const titanFate = race.titan?.targetId === horse.id && horse.fate?.kind === "eaten" ? horse.fate : null;
-      const titan = race.titan && titanFate
-        ? titanAt(race.titan.enterAt, titanFate.grabAt, raceTime, getLogicalAt(titanFate.at.progress, titanFate.at.lane))
-        : null;
-      const partner = titan?.at ?? body?.at ?? null;
+      const titan = race.titan && (kind === "titan" || kind === "sweep") ? titanPose(race.titan, raceTime, getLogicalAt) : null;
+      const partner = titan?.at ?? (kind === "sweep" ? null : body?.at) ?? null;
       const sameJockey = insetShot?.cue.number === frame.cue.number;
       const side = sameJockey && insetShot ? insetShot.side : sideOf(subject, currentCamera.groundX, currentCamera.groundY);
       const want = insetLook(kind, subject, partner, side);
@@ -1372,6 +1370,13 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
         const lean = picked.flip ? -1 : 1;
         paintMount(actor, rig.body.layers, angle, picked, IDLE_FRAME, drawn, true, 0, 0);
         container.setAngle(20 * lean * placement.lift);
+      } else if (placement.pose === "flying") {
+        // Cartwheels about the middle of its body along the arc, landing upright for the fall clip.
+        const middle = 0.9 * metrePx;
+        shownY -= metrePx * FLING_HEIGHT_M * placement.lift + middle;
+        paintMount(actor, rig.body.layers, angle, picked, IDLE_FRAME, drawn, true, 0, middle);
+        rig.body.layers.rider.setVisible(false);
+        container.setAngle((picked.flip ? -1 : 1) * placement.spin);
       } else {
         if (!paintBodyClip(rig.body.layers, eventSheets, placement, picked, drawn)) {
           container.setVisible(false);
@@ -1389,12 +1394,7 @@ export function createRaceGame(parent: HTMLElement, race: RaceResult, hooks: Hoo
 
     /** The giant's place on the path and the view it is drawn from, shared by the giant and the horse in its hand. */
     solveTitan(view: View) {
-      const plan = race.titan;
-      const fate = plan ? race.horses.find((horse) => horse.id === plan.targetId)?.fate : undefined;
-      const placed =
-        plan && started && fate?.kind === "eaten"
-          ? titanAt(plan.enterAt, fate.grabAt, raceTime, getLogicalAt(fate.at.progress, fate.at.lane))
-          : null;
+      const placed = race.titan && started ? titanPose(race.titan, raceTime, getLogicalAt) : null;
       const camera = view.camera;
       const pose = placed ? projectWithCamera(placed.at, camera) : null;
       if (!placed || !pose?.visible) {

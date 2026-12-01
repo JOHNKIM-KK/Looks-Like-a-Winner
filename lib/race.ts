@@ -8,6 +8,7 @@ import {
   planIncidents,
   type Dismount,
   type FieldEntry,
+  type FootMode,
   type ForcedIncident,
   type HorseFate,
   type IncidentDirector,
@@ -518,12 +519,24 @@ const MODE_REVEAL = {
 
 function incidentEvents(horses: RaceHorse[], titan: TitanPlan | null): RaceEvent[] {
   const events: RaceEvent[] = [];
-  if (titan) events.push({ time: titan.enterAt, horseId: titan.targetId, message: "거인 난입!" });
+  if (titan?.action === "eat") events.push({ time: titan.enterAt, horseId: titan.targetId, message: "거인 난입!" });
+  if (titan?.action === "sweep") {
+    const swept = horses.filter((horse) => horse.dismount?.cause === "sweep");
+    const first = swept.find((horse) => horse.dismount?.time === titan.firstHitAt) ?? swept[0];
+    const count = (mode: FootMode) => swept.filter((horse) => horse.dismount?.mode === mode).length;
+    const horseId = first?.id ?? "";
+    events.push(
+      { time: titan.enterAt, horseId, message: "거인이 트랙을 거꾸로 달려옵니다!" },
+      { time: titan.firstHitAt, horseId, message: "거인 역주행! 경주마를 전부 쓸어버립니다" },
+      { time: Number((titan.lastHitAt + 0.8).toFixed(2)), horseId, message: `기수 전원 낙마! 초인 ${count("super")} · 오토바이 ${count("bike")} · 달리기 ${count("run")}` },
+    );
+  }
   let grazed = false;
   for (const horse of horses) {
     const dismount = horse.dismount;
     if (!dismount) continue;
     const who = `${horse.number}번 ${horse.name}`;
+    if (dismount.cause === "sweep") continue;
     if (dismount.cause === "collision") {
       events.push({ time: dismount.time, horseId: horse.id, message: `${who}, 충돌! 기수 낙마` });
     } else if (dismount.cause === "titan") {

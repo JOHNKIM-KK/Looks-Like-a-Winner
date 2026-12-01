@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { fieldHorses } from "@/lib/field";
 import { mockHorses } from "@/lib/mockHorses";
+import type { ForcedIncident } from "@/lib/incidents";
 import { simulateRace } from "@/lib/race";
 import { clipFrame, parseSheet, pickEventAngle, sheetsNeeded, type EventSheet, type RawSheet } from "./eventSheets";
 
-const race = (seed: number, force?: { cause?: "collision" | "titan" | "graze"; mode?: "run" | "super" | "bike" }) =>
+const race = (seed: number, force?: ForcedIncident) =>
   simulateRace(fieldHorses(mockHorses, seed), seed, { force });
 
 describe("which sheets a race loads", () => {
@@ -23,6 +24,10 @@ describe("which sheets a race loads", () => {
 
   it("loads the giant's run and grab sheets for a titan", () => {
     expect(sheetsNeeded(race(7, { cause: "titan", mode: "run" })).sort()).toEqual(["titanGrab", "titanRun"]);
+  });
+
+  it("loads the giant plus the fall and down sheets for a sweep, so flung horses land and lie down", () => {
+    expect(sheetsNeeded(race(7, { cause: "sweep", mode: "run" })).sort()).toEqual(["down", "fall", "titanGrab", "titanRun"]);
   });
 });
 

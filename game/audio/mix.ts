@@ -57,7 +57,7 @@ export const SOUNDS: Record<SoundId, SoundSpec> = {
   thud: { bus: "sfx", gain: 0.75, slowMo: true, duck: 0.5 },
   whinny: { bus: "sfx", gain: 0.45, slowMo: true, duck: 0.4 },
   gasp: { bus: "crowd", gain: 1, slowMo: true, duck: 0 },
-  titanStep: { bus: "sfx", gain: 0.5, slowMo: true, duck: 0.35 },
+  titanStep: { bus: "sfx", gain: 0.62, slowMo: true, duck: 0.5 },
   titanRoar: { bus: "sfx", gain: 0.6, slowMo: true, duck: 0.6 },
   chomp: { bus: "sfx", gain: 0.65, slowMo: true, duck: 0.5 },
   graze: { bus: "sfx", gain: 0.3, slowMo: false, duck: 0 },
@@ -98,6 +98,32 @@ const GRAB_S = 1;
 const BITE_S = 0.8;
 const TITAN_LEAVE_S = 1.2;
 const TITAN_STEP_S = 0.55;
+/** The giant is heard this long before it comes on screen. */
+const STEP_PREROLL_S = 1.6;
+/** Footsteps quicken from this interval to the last as the giant closes in. */
+const STEP_FIRST_S = 0.66;
+const STEP_LAST_S = 0.44;
+/** The first footstep sits this far under the impact, in dB. Each step after is louder, the last few near full. */
+const STEP_FLOOR_DB = -34;
+/** The roar comes after the impact, once the giant has its prey, rather than opening the approach. */
+const ROAR_AFTER_S = 1.0;
+
+function round3(value: number) {
+  return Math.round(value * 1000) / 1000;
+}
+
+/** Footsteps from out of earshot to the impact: a dB ramp, so each step is clearly louder than the last. */
+function approachSteps(enterAt: number, impact: number): RaceCue[] {
+  const start = enterAt - STEP_PREROLL_S;
+  const span = impact - start;
+  const steps: RaceCue[] = [];
+  for (let at = start; at < impact - 0.2; ) {
+    const k = (at - start) / span;
+    steps.push({ at: round3(at), sound: "titanStep", gain: Math.pow(10, (STEP_FLOOR_DB * Math.pow(1 - k, 1.5)) / 20) });
+    at += STEP_FIRST_S + (STEP_LAST_S - STEP_FIRST_S) * k;
+  }
+  return steps;
+}
 
 const RACE_BASE: AudioId[] = ["raceBase", "raceTension", "crowd", "hoofSingle", "hoofPack", "bell", "gate", "cheer", "sting"];
 
@@ -130,19 +156,27 @@ export function planRaceAudio(race: RaceAudioSource): RaceAudioPlan {
     }
   }
 
-  const eaten = race.horses.find((horse) => horse.fate?.kind === "eaten")?.fate;
-  if (race.titan && eaten?.kind === "eaten") {
-    const { enterAt } = race.titan;
-    const grabAt = eaten.grabAt;
-    incidents.push(grabAt);
-    cues.push({ at: enterAt + 0.15, sound: "titanRoar", gain: 1 });
-    for (let at = enterAt + 0.35; at < grabAt - 0.05; at += TITAN_STEP_S) {
-      cues.push({ at, sound: "titanStep", gain: 0.55 + 0.45 * ((at - enterAt) / Math.max(0.1, grabAt - enterAt)) });
+  const titan = race.titan;
+  if (titan) {
+    const impact = titan.action === "eat" ? titan.grabAt : titan.firstHitAt;
+    incidents.push(impact);
+    cues.push(...approachSteps(titan.enterAt, impact), { at: impact + 0.1, sound: "gasp", gain: 1 });
+    let leaveAt = impact;
+    if (titan.action === "eat") {
+      cues.push({ at: impact, sound: "titanStep", gain: 1 }, { at: impact + 0.05, sound: "whinny", gain: 0.9 }, { at: impact + BITE_S, sound: "chomp", gain: 1 });
+      cues.push({ at: impact + ROAR_AFTER_S, sound: "titanRoar", gain: 1 });
+      leaveAt = impact + GRAB_S + 0.2;
+    } else {
+      // Each horse it hits lands a thud; they stand in for its footsteps until it is through the field.
+      for (const horse of race.horses) {
+        if (horse.dismount?.cause !== "sweep") continue;
+        cues.push({ at: horse.dismount.time, sound: "thud", gain: 0.8 }, { at: horse.dismount.time + 0.05, sound: "whinny", gain: 0.6 });
+      }
+      cues.push({ at: titan.lastHitAt + 1.1, sound: "titanRoar", gain: 1 });
+      leaveAt = titan.lastHitAt + STEP_LAST_S;
     }
-    cues.push({ at: grabAt, sound: "titanStep", gain: 1 }, { at: grabAt + 0.05, sound: "whinny", gain: 0.9 }, { at: grabAt + 0.1, sound: "gasp", gain: 1 });
-    cues.push({ at: grabAt + BITE_S, sound: "chomp", gain: 1 });
     for (let step = 0; step * TITAN_STEP_S < TITAN_LEAVE_S; step += 1) {
-      cues.push({ at: grabAt + GRAB_S + 0.2 + step * TITAN_STEP_S, sound: "titanStep", gain: 0.7 - step * 0.2 });
+      cues.push({ at: round3(leaveAt + step * TITAN_STEP_S), sound: "titanStep", gain: 0.7 - step * 0.2 });
     }
   }
 
@@ -155,12 +189,18 @@ export function planRaceAudio(race: RaceAudioSource): RaceAudioPlan {
 
 /** Same sound within this many race seconds plays once. Several leaders can graze, or a pair collide, on one instant. */
 const MERGE_S = 0.15;
+/**
+ * Wider windows for the sounds a sweep fires once per horse, a tenth of a second apart: a run of
+ * them reads as a volley rather than a wall, and stays under full scale.
+ */
+const MERGE_WIDE_S: Partial<Record<SoundId, number>> = { thud: 0.3, whinny: 0.45, whoosh: 0.45, bikePop: 0.45 };
 
 /** Sorted, with same-sound cues that land together folded into the loudest, so identical buffers never stack in phase. */
 function mergeCues(cues: readonly RaceCue[]): RaceCue[] {
   const out: RaceCue[] = [];
   for (const cue of [...cues].sort((a, b) => a.at - b.at)) {
-    const twin = out.find((kept) => kept.sound === cue.sound && cue.at - kept.at < MERGE_S);
+    const window = MERGE_WIDE_S[cue.sound] ?? MERGE_S;
+    const twin = out.find((kept) => kept.sound === cue.sound && cue.at - kept.at < window);
     if (twin) twin.gain = Math.max(twin.gain, cue.gain);
     else out.push({ ...cue });
   }

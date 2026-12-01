@@ -417,7 +417,8 @@ export function paintTitan(sprite: Phaser.GameObjects.Sprite, sheets: EventSheet
   const scale = input.drawn * sheet.drawScale;
   paintGallop(sprite, eventKey(sheet.id, set, angle.index), frame, groundX, groundY, angle.frameW, angle.frameH, scale, input.picked.flip);
   // Stand back so the closing hand lands on the horse. The offset fades once the giant turns away.
-  const weight = input.phase === "leave" ? 1 - smoothstep(input.since / 0.4) : 1;
+  // The sweeping giant grabs nothing, so its feet stay on the path.
+  const weight = input.phase === "charge" ? 0 : input.phase === "leave" ? 1 - smoothstep(input.since / 0.4) : 1;
   const x = input.x + (geometry.ground[0] - geometry.hand[0]) * geometry.scale * geometry.sign * weight;
   const y = input.y + (geometry.ground[1] - geometry.hand[1]) * geometry.scale * weight;
   sprite
