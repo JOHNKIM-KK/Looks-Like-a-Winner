@@ -79,29 +79,31 @@ export const INCIDENT_TUNING = {
   bikeFrom: 0.5,
   bikeTo: 3.0,
   bikeRampS: 7,
-  modeWeights: { run: 0.2, super: 0.3, bike: 0.5 } satisfies Record<
-    FootMode,
-    number
-  >,
+  /** A dismount is a gamble: a comeback on a bike or super, or a long run home on foot. */
+  modeWeights: { run: 0.3, super: 0.4, bike: 0.3 } satisfies Record<FootMode, number>,
+  /** After a sweep everyone is on foot at once, so fewer bikes keep it a mixed race instead of a bike race. */
+  sweepModeWeights: { run: 0.4, super: 0.4, bike: 0.2 } satisfies Record<FootMode, number>,
   /** No bike when less than this share of the race is left. */
   bikeMinRemaining: 0.12,
   /** Each roll is independent, so one race can stack every event. */
-  collisionChance: 0.6,
+  collisionChance: 0.7,
   /** Chance of a second collision, given the first. */
   secondCollisionChance: 0.4,
   titanChance: 0.35,
-  grazeChance: 0.22,
+  grazeChance: 0.3,
   /** Incident window and spacing. */
   firstAt: 4,
   minGap: 4,
-  leaderCutoff: 0.85,
-  collisionEarliest: [4, 20],
+  leaderCutoff: 0.9,
+  collisionEarliest: [10, 32],
   collisionLaneGap: 1.05,
-  titanEnter: [8, 28],
+  titanEnter: [15, 33],
   /** Eat: seconds from the giant's entrance to the grab. */
   titanRunInS: 4,
+  /** The giant prefers the front runners: each of the top `count` is this many times likelier to be eaten. */
+  titanTopBias: { count: 3, weight: 6 },
   /** Share of giant entrances that sweep the whole field instead of eating one horse. */
-  sweepShare: 0.5,
+  sweepShare: 0.35,
   /** Sweep: seconds from the entrance until the giant reaches the leader. */
   sweepRunInS: 3.5,
   /** Ground speed of the giant running against the race. */
@@ -114,7 +116,7 @@ export const INCIDENT_TUNING = {
   sweepFlingOutM: [2.5, 6],
   /** Safety net: a sweep stops looking for riders this long after the entrance. */
   sweepGiveUpS: 15,
-  grazeAt: [10, 30],
+  grazeAt: [15, 35],
   grazeTop: [1, 3],
   grazeWalkS: 3,
   /** Spots sit this share of the inner-rail radius off the infield core line. */
@@ -162,9 +164,10 @@ export function rollMode(
   random: () => number,
   progress: number,
   forced?: FootMode,
+  table: Record<FootMode, number> = T.modeWeights,
 ): FootMode {
   if (forced) return forced;
-  const weights = { ...T.modeWeights };
+  const weights = { ...table };
   if (1 - progress < T.bikeMinRemaining) weights.bike = 0;
   const total = weights.run + weights.super + weights.bike;
   let pick = random() * total;
@@ -197,6 +200,19 @@ export type IncidentSchedule = {
 
 function between(random: () => number, range: readonly [number, number]) {
   return range[0] + random() * (range[1] - range[0]);
+}
+
+/** Weighted pick that favours the front runners, so the giant can take the leader away. */
+function pickEatTarget(mounted: readonly FieldEntry[], random: () => number): FieldEntry {
+  const { count, weight } = T.titanTopBias;
+  const ranked = [...mounted].sort((a, b) => b.progress - a.progress);
+  const weights = ranked.map((_, index) => (index < count ? weight : 1));
+  let pick = random() * weights.reduce((sum, value) => sum + value, 0);
+  for (const [index, entry] of ranked.entries()) {
+    pick -= weights[index] ?? 1;
+    if (pick < 0) return entry;
+  }
+  return ranked[0] as FieldEntry;
 }
 
 function round1(value: number) {
@@ -327,7 +343,7 @@ export function createDirector(
     const dismount: Dismount = {
       time,
       cause,
-      mode: rollMode(random, entry.progress, forcedMode),
+      mode: rollMode(random, entry.progress, forcedMode, cause === "sweep" ? T.sweepModeWeights : T.modeWeights),
       horseAt,
       ...(partnerId ? { partnerId } : {}),
     };
@@ -398,7 +414,7 @@ export function createDirector(
               hits: [],
             };
           } else {
-            const target = mounted[Math.floor(random() * mounted.length)] as FieldEntry;
+            const target = pickEatTarget(mounted, random);
             giant = { action: "eat", enterAt: time, grabAt: time + T.titanRunInS, targetId: target.id };
           }
         }

@@ -189,7 +189,7 @@ describe("giant sweep", () => {
       const modes = result.horses.map((horse) => horse.dismount!.mode);
       if (new Set(modes).size > 1) mixed += 1;
       const count = (mode: FootMode) => modes.filter((entry) => entry === mode).length;
-      if (count("bike") >= 2 && count("super") >= 2) crowded += 1;
+      if (count("bike") >= 1 && count("super") >= 2) crowded += 1;
       for (const horse of result.horses)
         if (horse.dismount!.mode === "bike") expect(horse.dismount!.horseAt.progress).toBeLessThan(1 - T.bikeMinRemaining);
     }

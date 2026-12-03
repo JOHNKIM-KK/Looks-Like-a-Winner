@@ -22,6 +22,8 @@ describe.runIf(process.env.INCIDENT_STATS === "1")("incident stats", () => {
       slowest: 0,
     };
     const gap: number[] = [];
+    const leaderLock: number[] = [];
+    const lastLock: number[] = [];
     let anyIncident = 0;
     const eventsPerRace: Record<number, number> = {};
     let slowest = 0;
@@ -53,6 +55,8 @@ describe.runIf(process.env.INCIDENT_STATS === "1")("incident stats", () => {
         sweep.supersPerRace.push(swept.filter((horse) => horse.dismount!.mode === "super").length);
         sweep.slowest = Math.max(sweep.slowest, ...race.horses.map((horse) => horse.finishTime));
       }
+      leaderLock.push(lockedFor(race.horses, "first"));
+      lastLock.push(lockedFor(race.horses, "last"));
       const first = race.ranking[0]?.finishTime ?? 0;
       gap.push(Math.max(...race.horses.map((horse) => horse.finishTime)) - first);
       slowest = Math.max(slowest, ...race.horses.map((horse) => horse.finishTime));
@@ -71,6 +75,12 @@ describe.runIf(process.env.INCIDENT_STATS === "1")("incident stats", () => {
           avgFinishByMode: Object.fromEntries(Object.entries(finish).map(([k, v]) => [k, mean(v)])),
           winnerByMode: winnerMode,
           avgLastMinusFirst: mean(gap),
+          tension: {
+            leaderLockedSecondsBeforeWin: mean(leaderLock),
+            lastLockedSecondsBeforeLastFinish: mean(lastLock),
+            leaderChangeInFinal10s: `${((leaderLock.filter((s) => s < 10).length / seeds) * 100).toFixed(0)}%`,
+            lastChangeInFinal10s: `${((lastLock.filter((s) => s < 10).length / seeds) * 100).toFixed(0)}%`,
+          },
           slowestFinish: slowest.toFixed(2),
           sweep: {
             races: sweep.enterAt.length,
@@ -90,3 +100,26 @@ describe.runIf(process.env.INCIDENT_STATS === "1")("incident stats", () => {
     );
   });
 });
+
+type Runner = { id: string; samples: readonly number[]; finishTime: number };
+
+/**
+ * Seconds before the place is decided (the winner crossing for "first", the last finisher crossing for "last")
+ * that its holder last changed. Smaller means the place stayed open longer.
+ */
+function lockedFor(horses: readonly Runner[], place: "first" | "last") {
+  const byFinish = [...horses].sort((a, b) => a.finishTime - b.finishTime);
+  const final = (place === "first" ? byFinish[0] : byFinish.at(-1)) as Runner;
+  const end = Math.round(final.finishTime / 0.1);
+  const holderAt = (index: number) => {
+    const order = [...horses].sort((a, b) => {
+      const pa = Math.min(1, a.samples[index] ?? 1);
+      const pb = Math.min(1, b.samples[index] ?? 1);
+      return pb - pa || a.finishTime - b.finishTime;
+    });
+    return (place === "first" ? order[0] : order.at(-1))?.id;
+  };
+  let lastChange = 0;
+  for (let index = 0; index < end; index += 1) if (holderAt(index) !== final.id) lastChange = index + 1;
+  return (end - lastChange) * 0.1;
+}
